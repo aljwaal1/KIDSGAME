@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 
 class PebbleHarraPage extends StatefulWidget {
   const PebbleHarraPage({super.key});
@@ -20,6 +21,7 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
   final List<int> _scores = <int>[0, 0];
   bool _againstBot = true;
   bool _busy = false;
+  int _generation = 0;
   int _player = 0;
   int? _activePit;
   String _message = 'اختر جورة من صفك';
@@ -36,6 +38,7 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
   }
 
   void _reset() {
+    _generation++;
     setState(() {
       for (var i = 0; i < 14; i++) {
         _pits[i] = 7;
@@ -65,7 +68,9 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
     );
   }
 
-  Future<void> _choosePit(int pit) async {
+  Future<void> _choosePit(int pit, {bool fromBot = false}) async {
+    if (_againstBot && _player == 1 && !fromBot) return;
+    final generation = _generation;
     if (_busy || !_isPlayerPit(pit, _player) || _pits[pit] == 0) {
       if (!_busy) SoundService.instance.playEvent(GameSoundEvent.blockedMove);
       return;
@@ -84,7 +89,7 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
       while (hand > 0) {
         current = (current + 1) % 14;
         await Future<void>.delayed(const Duration(milliseconds: 115));
-        if (!mounted) return;
+        if (!mounted || generation != _generation) return;
         setState(() {
           _pits[current]++;
           _activePit = current;
@@ -96,7 +101,7 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
       final landed = _pits[current];
       if (landed >= 3) {
         await Future<void>.delayed(const Duration(milliseconds: 230));
-        if (!mounted) return;
+        if (!mounted || generation != _generation) return;
         hand = landed;
         setState(() {
           _pits[current] = 0;
@@ -110,7 +115,7 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
           _pits[current] = 0;
           _message = 'زوج! جمعت جلّين';
         });
-        await SoundService.instance.playEvent(GameSoundEvent.pieceCapture);
+        unawaited(SoundService.instance.playEvent(GameSoundEvent.pieceCapture));
       } else {
         setState(() => _message = 'قرعة — انتهى الدور');
       }
@@ -118,7 +123,7 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
     }
 
     await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (!mounted) return;
+    if (!mounted || generation != _generation) return;
     if (_pits.every((value) => value == 0) || _pits.where((value) => value > 0).length == 1) {
       await _finishGame();
       return;
@@ -133,8 +138,9 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
   }
 
   void _playBot() {
+    final generation = _generation;
     Future<void>.delayed(const Duration(milliseconds: 700), () {
-      if (!mounted || !_againstBot || _player != 1 || _busy) return;
+      if (!mounted || generation != _generation || !_againstBot || _player != 1 || _busy) return;
       final choices = <int>[for (var i = 7; i < 14; i++) if (_pits[i] > 0) i];
       if (choices.isEmpty) {
         _finishGame();
@@ -142,7 +148,7 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
       }
       choices.sort((a, b) => _pits[b].compareTo(_pits[a]));
       final limit = min(3, choices.length);
-      _choosePit(choices[_random.nextInt(limit)]);
+      _choosePit(choices[_random.nextInt(limit)], fromBot: true);
     });
   }
 
@@ -159,8 +165,8 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
       _activePit = null;
       _message = winner == -1 ? 'تعادل!' : 'فاز ${winner == 1 && _againstBot ? 'الروبوت' : 'اللاعب ${winner + 1}'}';
     });
-    if (winner == 0) await ScoreService.instance.addStars(3);
-    await SoundService.instance.playEvent(winner == -1 ? GameSoundEvent.drawResult : (winner == 0 ? GameSoundEvent.humanVictory : (_againstBot ? GameSoundEvent.opponentVictory : GameSoundEvent.friendVictory)));
+    if (winner == 0) unawaited(ScoreService.instance.addStars(3));
+    unawaited(SoundService.instance.playEvent(winner == -1 ? GameSoundEvent.drawResult : (winner == 0 ? GameSoundEvent.humanVictory : (_againstBot ? GameSoundEvent.opponentVictory : GameSoundEvent.friendVictory))));
   }
 
   @override
@@ -173,9 +179,11 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
           IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Column(children: <Widget>[
+      body: GameBackdrop(
+        palette: GamePalettes.traditional,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Column(children: <Widget>[
           _HarraHeader(playerName: _playerName, player: _player, message: _message, scores: _scores),
           const SizedBox(height: 8),
           Row(children: <Widget>[
@@ -198,7 +206,7 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
                   const _SideLabel(text: 'صف اللاعب 2 / الروبوت', color: Color(0xFF2563EB)),
                   const SizedBox(height: 7),
-                  _PitRow(indices: const <int>[13, 12, 11, 10, 9, 8, 7], pits: _pits, activePit: _activePit, enabled: !_busy && _player == 1, color: const Color(0xFF2563EB), onTap: _choosePit),
+                  _PitRow(indices: const <int>[13, 12, 11, 10, 9, 8, 7], pits: _pits, activePit: _activePit, enabled: !_busy && _player == 1 && !_againstBot, color: const Color(0xFF2563EB), onTap: _choosePit),
                   const Padding(padding: EdgeInsets.symmetric(vertical: 13), child: Divider(color: Color(0x99FFF7ED), thickness: 2)),
                   _PitRow(indices: const <int>[0, 1, 2, 3, 4, 5, 6], pits: _pits, activePit: _activePit, enabled: !_busy && _player == 0, color: const Color(0xFFDC2626), onTap: _choosePit),
                   const SizedBox(height: 7),
@@ -209,7 +217,8 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
           ),
           const SizedBox(height: 9),
           const _RuleBanner(),
-        ]),
+          ]),
+        ),
       ),
     );
   }

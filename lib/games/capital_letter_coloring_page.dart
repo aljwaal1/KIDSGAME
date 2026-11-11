@@ -7,6 +7,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/letter_voice_service.dart';
+import '../theme/game_design_system.dart';
 import '../services/sound_service.dart';
 
 class CapitalLetterColoringPage extends StatefulWidget {
@@ -36,6 +37,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
   bool completed = false;
   final FlutterTts _letterVoice = FlutterTts();
   bool _voiceDisposed = false;
+  int _speechRequest = 0;
   String _voiceLanguage = 'en-US';
 
   String get letter => letters[letterIndex];
@@ -146,6 +148,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
   }
 
   Future<void> _sayLetterValue(String value, {bool afterCelebration = false, Duration? delay}) async {
+    final request = ++_speechRequest;
     if (_voiceVolume == 0 || _voiceDisposed) return;
     if (delay != null) await Future<void>.delayed(delay);
     if (afterCelebration) {
@@ -154,13 +157,16 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
     }
     final volume = _voiceVolume;
     if (volume == 0 || _voiceDisposed) return;
+    if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
     if (await LetterVoiceService.playEnglish(value)) return;
+    if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
     try {
       await _letterVoice.stop();
       await _letterVoice.setLanguage(_voiceLanguage);
       await _letterVoice.setSpeechRate(0.46);
       await _letterVoice.setPitch(1.0);
       await _letterVoice.setVolume(volume);
+      if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
       await _letterVoice.speak(value.toUpperCase());
     } catch (error) {
       debugPrint('تعذر نطق الحرف الإنجليزي $value: $error');
@@ -169,6 +175,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
         await _letterVoice.setSpeechRate(0.46);
         await _letterVoice.setPitch(1.0);
         await _letterVoice.setVolume(volume);
+        if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
         await _letterVoice.speak(value.toUpperCase());
       } catch (retryError) {
         debugPrint('فشل إعادة محاولة نطق الحرف الإنجليزي $value: $retryError');
@@ -183,6 +190,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
   @override
   void dispose() {
     _voiceDisposed = true;
+    _speechRequest++;
     unawaited(_letterVoice.stop());
     super.dispose();
   }
@@ -201,8 +209,10 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: Padding(
+      body: GameBackdrop(
+        palette: GamePalettes.learning,
+        child: SafeArea(
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
           child: Column(
             children: <Widget>[
@@ -255,6 +265,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
               ),
               const SizedBox(height: 8),
             ],
+          ),
           ),
         ),
       ),

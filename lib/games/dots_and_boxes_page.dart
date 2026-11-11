@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/game_header.dart';
 
@@ -55,7 +56,7 @@ class _DotsAndBoxesPageState extends State<DotsAndBoxesPage> {
     _reset();
   }
 
-  void _tap(TapDownDetails details, Size size) {
+  void _tap(TapUpDetails details, Size size) {
     if (finished || botMode && player > 0) return;
     final cell = size.width / n, p = details.localPosition;
     final hr = (p.dy / cell).round().clamp(0, n).toInt();
@@ -69,7 +70,7 @@ class _DotsAndBoxesPageState extends State<DotsAndBoxesPage> {
 
   void _claim(bool horizontal, int index) {
     final edges = horizontal ? h : v;
-    if (edges[index] >= 0) return;
+    if (edges[index] >= 0) { SoundService.instance.playEvent(GameSoundEvent.blockedMove); return; }
     SoundService.instance.playEvent(GameSoundEvent.drawLine);
     HapticFeedback.selectionClick();
     setState(() {
@@ -149,7 +150,9 @@ class _DotsAndBoxesPageState extends State<DotsAndBoxesPage> {
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
       child: ConfettiOverlay(
         key: confettiKey,
-        child: LayoutBuilder(builder: (context, page) {
+        child: GameBackdrop(
+          palette: GamePalettes.strategy,
+          child: LayoutBuilder(builder: (context, page) {
         final boardSize = min(page.maxWidth - 52, 320.0).toDouble();
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
@@ -217,7 +220,7 @@ class _DotsAndBoxesPageState extends State<DotsAndBoxesPage> {
                   children: <Widget>[
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTapDown: (details) => _tap(details, Size.square(boardSize)),
+                      onTapUp: (details) => _tap(details, Size.square(boardSize)),
                       child: CustomPaint(size: Size.square(boardSize), painter: _DotsPainter(h, v, owners)),
                     ),
                     if (h.every((edge) => edge < 0) && v.every((edge) => edge < 0))
@@ -244,7 +247,8 @@ class _DotsAndBoxesPageState extends State<DotsAndBoxesPage> {
             const SizedBox(height: 8),
           ]),
         );
-        }),
+          }),
+        ),
       ),
     );
   }

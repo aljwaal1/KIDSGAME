@@ -3,10 +3,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/scheduler.dart';
+import '../physics/contact_geometry.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 
 class DahdelPage extends StatefulWidget {
   const DahdelPage({super.key});
@@ -27,6 +30,7 @@ class _DahdelPageState extends State<DahdelPage> {
   bool _moving = false;
   int _player = 0;
   int _throws = 0;
+  int _generation = 0;
   Offset _shot = const Offset(.5, .90);
   Offset _drag = Offset.zero;
   Offset? _dragStart;
@@ -52,6 +56,7 @@ class _DahdelPageState extends State<DahdelPage> {
   }
 
   void _reset() {
+    _generation++;
     _botTimer?.cancel();
     setState(() {
       _scores[0] = 0;
@@ -112,7 +117,10 @@ class _DahdelPageState extends State<DahdelPage> {
   }
 
   Future<void> _shoot(Offset initialVelocity, {bool robot = false}) async {
-    if (_moving) return;
+    if (_moving || _fieldSize.shortestSide < 20) return;
+    final generation = ++_generation;
+    final field = _fieldSize;
+    Offset screen(Offset p) => Offset(p.dx * field.width, p.dy * field.height);
     final throwingPlayer = _player;
     setState(() {
       _moving = true;
@@ -124,33 +132,49 @@ class _DahdelPageState extends State<DahdelPage> {
     var position = const Offset(.5, .90);
     var velocity = initialVelocity;
     var hit = false;
-    for (var frame = 0; frame < 150; frame++) {
-      await Future<void>.delayed(const Duration(milliseconds: 16));
-      if (!mounted) return;
-      position += velocity * .016;
-      velocity *= .982;
+    final watch = Stopwatch()..start();
+    var last = 0.0;
+    while (watch.elapsedMilliseconds < 4000) {
+      await SchedulerBinding.instance.endOfFrame;
+      if (!mounted || generation != _generation) return;
+      final now = watch.elapsedMicroseconds / 1000000;
+      var remaining = (now - last).clamp(0.0, .05).toDouble();
+      last = now;
+      while (remaining > 1e-8 && !hit) {
+        final dt = math.min(remaining, 1 / 240);
+        remaining -= dt;
+        final previous = position;
+        position += velocity * dt;
+        velocity *= math.exp(-1.135 * dt);
+        double? first;
+        for (final marble in _groundMarbles) {
+          final contact = circleContact(screen(previous), screen(position), screen(marble), 18.5);
+          if (contact != null && (first == null || contact < first)) first = contact;
+        }
+        if (first != null) {
+          position = Offset.lerp(previous, position, first)!;
+          hit = true;
+          break;
+        }
+        final rx = 9.5 / field.width, ry = 9.5 / field.height;
+        if (position.dx < rx || position.dx > 1 - rx) {
+          velocity = Offset(-velocity.dx * .72, velocity.dy);
+          position = Offset(position.dx.clamp(rx, 1 - rx).toDouble(), position.dy);
+        }
+        if (position.dy < ry || position.dy > 1 - ry) {
+          velocity = Offset(velocity.dx, -velocity.dy * .62);
+          position = Offset(position.dx, position.dy.clamp(ry, 1 - ry).toDouble());
+        }
+      }
+      setState(() => _shot = position);
+      if (hit || velocity.distance < .055) break;
       if (velocity.distance > .12 && DateTime.now().difference(_lastRollSound).inMilliseconds > 230) {
         _lastRollSound = DateTime.now();
         SoundService.instance.playEvent(GameSoundEvent.marbleRoll);
       }
-      if (position.dx < .035 || position.dx > .965) {
-        velocity = Offset(-velocity.dx * .72, velocity.dy);
-        position = Offset(position.dx.clamp(.035, .965), position.dy);
-      }
-      if (position.dy < .05) {
-        velocity = Offset(velocity.dx, -velocity.dy * .62);
-        position = Offset(position.dx, .05);
-      }
-      if (position.dy > .95) {
-        velocity = Offset(velocity.dx, -velocity.dy * .52);
-        position = Offset(position.dx, .95);
-      }
-      hit = _groundMarbles.any((marble) => (marble - position).distance < .058);
-      setState(() => _shot = position);
-      if (hit || velocity.distance < .055) break;
     }
 
-    if (!mounted) return;
+    if (!mounted || generation != _generation) return;
     if (hit) {
       final captured = _groundMarbles.length;
       setState(() {
@@ -161,6 +185,7 @@ class _DahdelPageState extends State<DahdelPage> {
       HapticFeedback.heavyImpact();
       SoundService.instance.playEvent(GameSoundEvent.pieceCapture);
       await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!mounted || generation != _generation) return;
       SoundService.instance.playEvent(GameSoundEvent.roundComplete);
       ScoreService.instance.addStars(2);
       await Future<void>.delayed(const Duration(milliseconds: 950));
@@ -173,7 +198,7 @@ class _DahdelPageState extends State<DahdelPage> {
       await Future<void>.delayed(const Duration(milliseconds: 650));
     }
 
-    if (!mounted) return;
+    if (!mounted || generation != _generation) return;
     setState(() {
       _shot = const Offset(.5, .90);
       _moving = false;
@@ -203,11 +228,18 @@ class _DahdelPageState extends State<DahdelPage> {
         title: const Text('الدحدل'),
         actions: <Widget>[IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded))],
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 7, 12, 12),
-        child: Column(
+      body: GameBackdrop(
+        palette: GamePalettes.traditional,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 7, 12, 12),
+          child: Column(
           children: <Widget>[
-            _DahdelHeader(message: _message, scores: _scores, player: _player, colors: _colors, throws: _throws),
+            GameHeroPanel(
+              palette: GamePalettes.traditional,
+              title: _message,
+              subtitle: 'الجولات: $_throws  •  الأزرق ${_scores[0]}  •  الأحمر ${_scores[1]}',
+              icon: Icons.sports_baseball_rounded,
+            ),
             const SizedBox(height: 7),
             Row(children: <Widget>[
               Expanded(child: ChoiceChip(label: const Text('ضد الروبوت'), selected: _againstBot, onSelected: (_) => _setMode(true))),
@@ -224,6 +256,7 @@ class _DahdelPageState extends State<DahdelPage> {
                     onPanStart: _panStart,
                     onPanUpdate: _panUpdate,
                     onPanEnd: _panEnd,
+                    onPanCancel: () => setState(() { _dragStart = null; _drag = Offset.zero; }),
                     child: CustomPaint(
                       painter: _DahdelPainter(
                         groundMarbles: _groundMarbles,
@@ -241,6 +274,7 @@ class _DahdelPageState extends State<DahdelPage> {
             const SizedBox(height: 7),
             const _DahdelRules(),
           ],
+          ),
         ),
       ),
     );

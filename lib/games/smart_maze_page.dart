@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 
 class SmartMazePage extends StatefulWidget {
   const SmartMazePage({super.key});
@@ -25,10 +27,13 @@ class _SmartMazePageState extends State<SmartMazePage> {
     final int col = hero % size;
     final int nr = row + dr;
     final int nc = col + dc;
-    if (nr < 0 || nr >= size || nc < 0 || nc >= size) return;
+    if (nr < 0 || nr >= size || nc < 0 || nc >= size) {
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.blockedMove));
+      return;
+    }
     final int next = nr * size + nc;
     if (walls.contains(next)) {
-      await SoundService.instance.playEvent(GameSoundEvent.blockedMove);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.blockedMove));
       return;
     }
     busy = true;
@@ -36,11 +41,11 @@ class _SmartMazePageState extends State<SmartMazePage> {
       hero = next;
       moves++;
     });
-    await SoundService.instance.playEvent(GameSoundEvent.tokenStep);
+    unawaited(SoundService.instance.playEvent(GameSoundEvent.tokenStep));
     if (hero == goal) {
       completed = true;
-      await ScoreService.instance.addStars(moves <= 10 ? 5 : 3);
-      await SoundService.instance.playEvent(GameSoundEvent.humanVictory);
+      unawaited(ScoreService.instance.addStars(moves <= 10 ? 5 : 3));
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.humanVictory));
       if (!mounted) return;
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('وصلت للنجمة خلال $moves خطوة')));
@@ -60,7 +65,7 @@ class _SmartMazePageState extends State<SmartMazePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(appBar: AppBar(title: const Text('المتاهة الذكية'), actions: <Widget>[IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded))]), body: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 100), children: <Widget>[
+    return Scaffold(appBar: AppBar(title: const Text('المتاهة الذكية'), actions: <Widget>[IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded))]), body: GameBackdrop(palette: GamePalettes.reasoning, child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 100), children: <Widget>[
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(colors: <Color>[Color(0xFF22C55E), Color(0xFF14B8A6)])), child: Text(completed ? 'وصلت إلى النجمة 🎉\nالخطوات: $moves' : 'أوصل البطل إلى النجمة\nالخطوات: $moves', style: const TextStyle(color: Colors.white, fontFamily: 'Changa', fontSize: 22, fontWeight: FontWeight.w900))),
       const SizedBox(height: 18),
       AspectRatio(aspectRatio: 1, child: GridView.builder(physics: const NeverScrollableScrollPhysics(), itemCount: size * size, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: size, mainAxisSpacing: 6, crossAxisSpacing: 6), itemBuilder: (BuildContext context, int index) {
@@ -79,6 +84,6 @@ class _SmartMazePageState extends State<SmartMazePage> {
         ]),
         IconButton.filledTonal(onPressed: completed || busy ? null : () => _move(1, 0), icon: const Icon(Icons.keyboard_arrow_down_rounded)),
       ]),
-    ]));
+    ])));
   }
 }

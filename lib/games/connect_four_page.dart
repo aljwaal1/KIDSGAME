@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/game_header.dart';
 
@@ -28,10 +29,14 @@ class _ConnectFourPageState extends State<ConnectFourPage> {
   bool botMode = false;
   int? winner;
   bool draw = false;
+  bool _dropping = false;
+  int _generation = 0;
 
   @override
   void initState() { super.initState(); _reset(); }
   void _reset() {
+    _generation++;
+    _dropping = false;
     botTimer?.cancel();
     board = List<int>.filled(rows * columns, -1);
     setState(() { player = 0; selectedColumn = 3; winner = null; draw = false; });
@@ -44,16 +49,19 @@ class _ConnectFourPageState extends State<ConnectFourPage> {
     _reset();
   }
 
-  void _drop(int column, {bool fromBot = false}) {
-    if (winner != null || draw || botMode && player == 1 && !fromBot) return;
+  Future<void> _drop(int column, {bool fromBot = false}) async {
+    if (_dropping || winner != null || draw || botMode && player == 1 && !fromBot) return;
     var row = -1;
     for (var r = rows - 1; r >= 0; r--) if (board[r * columns + column] < 0) { row = r; break; }
-    if (row < 0) { HapticFeedback.selectionClick(); return; }
+    if (row < 0) { SoundService.instance.playEvent(GameSoundEvent.blockedMove); return; }
+    final generation = _generation;
+    setState(() { _dropping = true; selectedColumn = column; board[row * columns + column] = player; });
+    await Future<void>.delayed(const Duration(milliseconds: 320));
+    if (!mounted || generation != _generation) return;
     SoundService.instance.playEvent(GameSoundEvent.pieceDrop);
     HapticFeedback.lightImpact();
     setState(() {
-      selectedColumn = column;
-      board[row * columns + column] = player;
+      _dropping = false;
       if (_won(row, column, player)) {
         winner = player;
         SoundService.instance.playEvent(player == 0 ? GameSoundEvent.humanVictory : (botMode ? GameSoundEvent.opponentVictory : GameSoundEvent.friendVictory));
@@ -121,9 +129,11 @@ class _ConnectFourPageState extends State<ConnectFourPage> {
       data: media.copyWith(textScaler: const TextScaler.linear(1.0)),
       child: ConfettiOverlay(
         key: confettiKey,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Column(children: <Widget>[
+        child: GameBackdrop(
+          palette: GamePalettes.strategy,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Column(children: <Widget>[
             GameHeader(title: 'أربع قطع في صف', subtitle: message, color: const Color(0xFF2563EB), onReset: _reset),
             const SizedBox(height: 7),
             Row(children: <Widget>[
@@ -220,9 +230,9 @@ class _ConnectFourPageState extends State<ConnectFourPage> {
                                             : TweenAnimationBuilder<double>(
                                                 key: ValueKey<String>('piece-$index-$value'),
                                                 tween: Tween<double>(begin: 0, end: 1),
-                                                duration: const Duration(milliseconds: 360),
-                                                curve: Curves.bounceOut,
-                                                builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+                                                duration: const Duration(milliseconds: 320),
+                                                curve: Curves.easeInQuad,
+                                                builder: (context, progress, child) => Transform.translate(offset: Offset(0, -(1 - progress) * (index ~/ columns + 1) * maximumBoardWidth / columns), child: child),
                                                 child: DecoratedBox(
                                                   decoration: BoxDecoration(
                                                     shape: BoxShape.circle,
@@ -260,7 +270,8 @@ class _ConnectFourPageState extends State<ConnectFourPage> {
                 Flexible(child: Text('اضغط أي عمود لإسقاط القطعة • صِل أربع قطع لتفوز', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF1E3A8A), fontSize: 12, fontWeight: FontWeight.w900))),
               ]),
             ),
-          ]),
+            ]),
+          ),
         ),
       ),
     );

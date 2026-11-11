@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 
 enum _MemoryLevel { easy, medium, hard, expert }
 
@@ -48,6 +50,7 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
   int moves = 0;
   int matched = 0;
   bool locked = false;
+  int _generation = 0;
 
   @override
   void initState() {
@@ -121,6 +124,7 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
   }
 
   void _newGame() {
+    _generation++;
     final List<_CardItem> list = <_CardItem>[];
     final List<IconData> selected = List<IconData>.from(icons)..shuffle(_random);
     for (int i = 0; i < _pairCount; i++) {
@@ -140,8 +144,9 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
 
   Future<void> _tap(int index) async {
     if (locked || cards[index].open || cards[index].done) return;
-    await SoundService.instance.playEvent(GameSoundEvent.cardFlip);
+    final generation = _generation;
     setState(() => cards[index].open = true);
+    unawaited(SoundService.instance.playEvent(GameSoundEvent.cardFlip));
     if (firstIndex == null) {
       firstIndex = index;
       return;
@@ -157,7 +162,7 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
         cards[index].done = true;
         matched += 2;
       });
-      await SoundService.instance.playEvent(GameSoundEvent.cardMatch);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.cardMatch));
       if (matched == cards.length) {
         final int stars = switch (level) {
           _MemoryLevel.easy => 4,
@@ -165,19 +170,19 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
           _MemoryLevel.hard => 8,
           _MemoryLevel.expert => 12,
         };
-        await ScoreService.instance.addStars(stars);
-        await SoundService.instance.playEvent(GameSoundEvent.humanVictory);
+        unawaited(ScoreService.instance.addStars(stars));
+        unawaited(SoundService.instance.playEvent(GameSoundEvent.humanVictory));
       }
     } else {
       setState(() => locked = true);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.cardMismatch));
       await Future<void>.delayed(const Duration(milliseconds: 650));
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         cards[other].open = false;
         cards[index].open = false;
         locked = false;
       });
-      await SoundService.instance.playEvent(GameSoundEvent.cardMismatch);
     }
   }
 
@@ -188,9 +193,11 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
         title: const Text('ذاكرة الصور'),
         actions: <Widget>[IconButton(onPressed: _newGame, icon: const Icon(Icons.refresh_rounded))],
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-        child: Column(
+      body: GameBackdrop(
+        palette: GamePalettes.memory,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          child: Column(
           children: <Widget>[
             Container(
               width: double.infinity,
@@ -287,6 +294,7 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
             ),
             const SizedBox(height: 6),
           ],
+          ),
         ),
       ),
     );

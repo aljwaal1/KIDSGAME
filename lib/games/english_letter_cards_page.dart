@@ -5,6 +5,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import '../services/game_audio_event.dart';
 import '../services/letter_voice_service.dart';
+import '../theme/game_design_system.dart';
 import '../services/sound_service.dart';
 
 class EnglishLetterCardsPage extends StatefulWidget {
@@ -32,6 +33,7 @@ class _EnglishLetterCardsPageState extends State<EnglishLetterCardsPage> {
   int _index = 0;
   String _voiceLanguage = 'en-US';
   bool _disposed = false;
+  int _speechRequest = 0;
 
   String get _capital => _letters[_index];
   String get _small => _capital.toLowerCase();
@@ -91,22 +93,27 @@ class _EnglishLetterCardsPageState extends State<EnglishLetterCardsPage> {
   }
 
   Future<void> _speak({Duration delay = Duration.zero}) async {
+    final request = ++_speechRequest;
     if (_disposed || _volume == 0) return;
     if (delay > Duration.zero) await Future<void>.delayed(delay);
     if (_disposed || _volume == 0) return;
+    if (_disposed || _volume == 0 || request != _speechRequest) return;
     if (await LetterVoiceService.playEnglish(_capital)) return;
+    if (_disposed || _volume == 0 || request != _speechRequest) return;
     try {
       await _tts.stop();
       await _tts.setLanguage(_voiceLanguage);
       await _tts.setSpeechRate(0.46);
       await _tts.setPitch(1.0);
       await _tts.setVolume(_volume);
+      if (_disposed || _volume == 0 || request != _speechRequest) return;
       await _tts.speak(_capital);
     } catch (error) {
       debugPrint('Unable to speak $_capital: $error');
       try {
         await _selectEnglishLanguage();
         await _tts.setVolume(_volume);
+        if (_disposed || _volume == 0 || request != _speechRequest) return;
         await _tts.speak(_capital);
       } catch (retryError) {
         debugPrint('English letter retry failed: $retryError');
@@ -123,6 +130,7 @@ class _EnglishLetterCardsPageState extends State<EnglishLetterCardsPage> {
   @override
   void dispose() {
     _disposed = true;
+    _speechRequest++;
     unawaited(_tts.stop());
     super.dispose();
   }
@@ -134,8 +142,10 @@ class _EnglishLetterCardsPageState extends State<EnglishLetterCardsPage> {
       textDirection: TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(title: const Text('English Letter Cards')),
-        body: SafeArea(
-          child: Padding(
+        body: GameBackdrop(
+          palette: GamePalettes.learning,
+          child: SafeArea(
+            child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
             child: Column(
               children: <Widget>[
@@ -240,6 +250,7 @@ class _EnglishLetterCardsPageState extends State<EnglishLetterCardsPage> {
                 const SizedBox(height: 5),
                 const Text('Swipe left or right to move between letters', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
               ],
+            ),
             ),
           ),
         ),

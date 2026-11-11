@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 
 class SequenceOrderPage extends StatefulWidget {
   const SequenceOrderPage({super.key});
@@ -61,13 +63,13 @@ class _SequenceOrderPageState extends State<SequenceOrderPage> {
     setState(() => tries++);
     if (solved) {
       completed = true;
-      await ScoreService.instance.addStars(3);
-      await SoundService.instance.playEvent(GameSoundEvent.humanVictory);
+      unawaited(ScoreService.instance.addStars(3));
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.humanVictory));
       if (!mounted) return;
       setState(() => score++);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('رائع! رتبت القصة بشكل صحيح')));
     } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.wrongAnswer));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حاول ترتيب الأحداث من البداية للنهاية')));
     }
@@ -82,9 +84,11 @@ class _SequenceOrderPageState extends State<SequenceOrderPage> {
         title: const Text('رتّب التسلسل'),
         actions: <Widget>[IconButton(onPressed: _reset, tooltip: 'خلط جديد', icon: const Icon(Icons.shuffle_rounded))],
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-        child: Column(
+      body: GameBackdrop(
+        palette: GamePalettes.reasoning,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          child: Column(
           children: <Widget>[
             _Header(score: score, tries: tries),
             const SizedBox(height: 8),
@@ -101,6 +105,7 @@ class _SequenceOrderPageState extends State<SequenceOrderPage> {
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, height: 48, child: FilledButton.icon(onPressed: completed || checking ? null : _check, icon: const Icon(Icons.check_rounded), label: Text(completed ? 'تم الحل' : 'تحقق من الترتيب'))),
           ],
+          ),
         ),
       ),
     );

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 
 class ShapeShadowPage extends StatefulWidget {
   const ShapeShadowPage({super.key});
@@ -15,6 +17,7 @@ class ShapeShadowPage extends StatefulWidget {
 class _ShapeShadowPageState extends State<ShapeShadowPage> {
   final Random _random = Random();
   int score = 0;
+  bool _answerLocked = false;
   late _ShapeItem target;
   late List<_ShapeItem> choices;
 
@@ -40,27 +43,35 @@ class _ShapeShadowPageState extends State<ShapeShadowPage> {
   }
 
   Future<void> _pick(_ShapeItem item) async {
-    if (item.name == target.name) {
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
-      await ScoreService.instance.addStars(2);
+    if (_answerLocked) return;
+    _answerLocked = true;
+    final correct = item.name == target.name;
+    if (correct) {
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.correctAnswer));
+      unawaited(ScoreService.instance.addStars(2));
       if (!mounted) return;
       setState(() => score++);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أحسنت! هذا هو الظل الصحيح')));
-      Future<void>.delayed(const Duration(milliseconds: 450), _round);
     } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.wrongAnswer));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ليس هذا، جرّب ظلًا آخر')));
     }
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    if (!mounted) return;
+    _answerLocked = false;
+    if (correct) _round();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('ظل الشكل')),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-        child: Column(
+      body: GameBackdrop(
+        palette: GamePalettes.puzzle,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          child: Column(
           children: <Widget>[
             _ShadowHeader(score: score),
             const SizedBox(height: 10),
@@ -100,6 +111,7 @@ class _ShapeShadowPageState extends State<ShapeShadowPage> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

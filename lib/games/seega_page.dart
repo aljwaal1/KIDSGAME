@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 
 class SeegaPage extends StatefulWidget {
   const SeegaPage({super.key});
@@ -20,6 +22,7 @@ class _SeegaPageState extends State<SeegaPage> {
   int bluePlaced = 0;
   int placedThisTurn = 0;
   int? selected;
+  bool _finished = false;
   int redWins = 0;
   int blueWins = 0;
   String message = 'ضع الحصى على اللوحة';
@@ -46,6 +49,7 @@ class _SeegaPageState extends State<SeegaPage> {
   Color get playerColor => player == 1 ? const Color(0xFFDC2626) : const Color(0xFF2563EB);
 
   void reset() {
+    _finished = false;
     setState(() {
       for (var i = 0; i < board.length; i++) {
         board[i] = 0;
@@ -69,7 +73,8 @@ class _SeegaPageState extends State<SeegaPage> {
     return dr + dc == 1;
   }
 
-  Future<void> tapCell(int index) async {
+  void tapCell(int index) {
+    if (_finished) return;
     if (placingPhase) {
       if (board[index] != 0 || index == 12) return;
       setState(() {
@@ -77,7 +82,7 @@ class _SeegaPageState extends State<SeegaPage> {
         if (player == 1) redPlaced++; else bluePlaced++;
         placedThisTurn++;
       });
-      await SoundService.instance.playEvent(GameSoundEvent.stonePlace);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.stonePlace));
       if (!placingPhase) {
         setState(() {
           placedThisTurn = 0;
@@ -109,7 +114,7 @@ class _SeegaPageState extends State<SeegaPage> {
 
     final from = selected!;
     if (board[index] != 0 || !adjacent(from, index)) {
-      await SoundService.instance.playEvent(GameSoundEvent.blockedMove);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.blockedMove));
       setState(() => message = 'الحركة يجب أن تكون لخانة قريبة');
       return;
     }
@@ -119,8 +124,9 @@ class _SeegaPageState extends State<SeegaPage> {
       board[from] = 0;
       selected = null;
     });
-    await SoundService.instance.playEvent(GameSoundEvent.pieceMove);
-    final captured = await checkSimpleTrap(index);
+    unawaited(SoundService.instance.playEvent(GameSoundEvent.pieceMove));
+    final captured = checkSimpleTrap(index);
+    if (_finished) return;
     if (captured) {
       setState(() => message = 'أكلت حصاة — العب مرة أخرى');
     } else {
@@ -128,7 +134,7 @@ class _SeegaPageState extends State<SeegaPage> {
     }
   }
 
-  Future<bool> checkSimpleTrap(int index) async {
+  bool checkSimpleTrap(int index) {
     final enemy = player == 1 ? 2 : 1;
     final r = rowOf(index);
     final c = colOf(index);
@@ -151,19 +157,20 @@ class _SeegaPageState extends State<SeegaPage> {
           board[c] = 0;
         }
       });
-      await SoundService.instance.playEvent(GameSoundEvent.pieceCapture);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.pieceCapture));
     }
 
     final red = board.where((v) => v == 1).length;
     final blue = board.where((v) => v == 2).length;
     if (!placingPhase && (red <= 1 || blue <= 1)) {
       if (red > blue) redWins++; else blueWins++;
-      await ScoreService.instance.addStars(3);
-      await SoundService.instance.playEvent(red > blue ? GameSoundEvent.humanVictory : GameSoundEvent.friendVictory);
+      _finished = true;
+      unawaited(ScoreService.instance.addStars(3));
+      unawaited(SoundService.instance.playEvent(red > blue ? GameSoundEvent.humanVictory : GameSoundEvent.friendVictory));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(red > blue ? 'فاز الأحمر في السيجا' : 'فاز الأزرق في السيجا')));
       }
-      reset();
+      setState(() => message = red > blue ? 'فاز الأحمر — أعد اللعب' : 'فاز الأزرق — أعد اللعب');
     }
     return captures.isNotEmpty;
   }
@@ -183,9 +190,11 @@ class _SeegaPageState extends State<SeegaPage> {
     final blueCount = board.where((v) => v == 2).length;
     return Scaffold(
       appBar: AppBar(title: const Text('السيجا'), actions: <Widget>[IconButton(tooltip: 'طريقة اللعب', onPressed: _showInstructions, icon: const Icon(Icons.help_outline_rounded)), IconButton(onPressed: reset, icon: const Icon(Icons.refresh_rounded))]),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-        child: Column(
+      body: GameBackdrop(
+        palette: GamePalettes.traditional,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          child: Column(
           children: <Widget>[
             _SeegaHeader(playerName: playerName, playerColor: playerColor, message: message, red: redCount, blue: blueCount, redWins: redWins, blueWins: blueWins),
             const SizedBox(height: 7),
@@ -208,6 +217,7 @@ class _SeegaPageState extends State<SeegaPage> {
             const SizedBox(height: 8),
             _SeegaHint(placing: placingPhase),
           ],
+          ),
         ),
       ),
     );

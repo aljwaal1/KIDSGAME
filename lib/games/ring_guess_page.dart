@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 
 class RingGuessPage extends StatefulWidget {
   const RingGuessPage({super.key});
@@ -41,15 +43,15 @@ class _RingGuessPageState extends State<RingGuessPage> with SingleTickerProvider
       revealed = true;
     });
     if (index == ringIndex) {
-      await ScoreService.instance.addStars(2);
-      await SoundService.instance.playEvent(GameSoundEvent.treasureFound);
+      unawaited(ScoreService.instance.addStars(2));
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.treasureFound));
       if (!mounted) return;
       setState(() {
         score++;
         message = 'أحسنت! وجدت الخاتم';
       });
     } else {
-      await SoundService.instance.playEvent(GameSoundEvent.softMiss);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.softMiss));
       if (!mounted) return;
       setState(() => message = 'ليس هنا، كان الخاتم في يد أخرى');
     }
@@ -62,9 +64,11 @@ class _RingGuessPageState extends State<RingGuessPage> with SingleTickerProvider
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('الخاتم')),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-        child: Column(
+      body: GameBackdrop(
+        palette: GamePalettes.traditional,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          child: Column(
           children: <Widget>[
             _RingHeader(score: score, tries: tries, message: message),
             const SizedBox(height: 10),
@@ -87,6 +91,7 @@ class _RingGuessPageState extends State<RingGuessPage> with SingleTickerProvider
             const SizedBox(height: 8),
             _RingHint(),
           ],
+          ),
         ),
       ),
     );

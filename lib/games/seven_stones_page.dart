@@ -3,10 +3,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/scheduler.dart';
+import '../physics/contact_geometry.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 
 enum _SevenPhase { throwBall, rebuild, won, lost }
 
@@ -32,6 +35,8 @@ class _SevenStonesPageState extends State<SevenStonesPage>
   int _seconds = 12;
   int _wins = 0;
   int _misses = 0;
+  int _generation = 0;
+  bool _throwing = false;
 
   @override
   void initState() {
@@ -50,6 +55,8 @@ class _SevenStonesPageState extends State<SevenStonesPage>
   }
 
   void _reset() {
+    _generation++;
+    _throwing = false;
     _countdownTimer?.cancel();
     _defenderBall.stop();
     setState(() {
@@ -65,7 +72,7 @@ class _SevenStonesPageState extends State<SevenStonesPage>
   }
 
   void _panStart(DragStartDetails details) {
-    if (_phase != _SevenPhase.throwBall) return;
+    if (_phase != _SevenPhase.throwBall || _throwing) return;
     _dragStart = details.localPosition;
     _aim = Offset.zero;
   }
@@ -89,30 +96,47 @@ class _SevenStonesPageState extends State<SevenStonesPage>
       setState(() {});
       return;
     }
-    _throwAtTower(direction);
+    _throwAtTower(direction, size);
   }
 
-  Future<void> _throwAtTower(Offset direction) async {
-    final start = const Offset(.5, .89);
-    final normalized = direction / direction.distance;
-    final end = start + normalized * .73;
+  Future<void> _throwAtTower(Offset direction, Size size) async {
+    if (_throwing || size.isEmpty || direction.distance == 0) return;
+    final generation = ++_generation;
+    setState(() => _throwing = true);
+    var point = Offset(size.width * .5, size.height * .89);
+    final screen = Offset(direction.dx * size.width, direction.dy * size.height);
+    final speed = screen / screen.distance * (size.height * 1.65);
+    final watch = Stopwatch()..start();
+    var previousTime = 0.0;
+    var hit = false;
     SoundService.instance.playEvent(GameSoundEvent.throwWhoosh);
-    for (var frame = 1; frame <= 24; frame++) {
-      await Future<void>.delayed(const Duration(milliseconds: 18));
-      if (!mounted) return;
-      final t = Curves.easeOut.transform(frame / 24);
-      setState(() => _ball = Offset.lerp(start, end, t)!);
+    while (watch.elapsedMilliseconds < 650 && !hit) {
+      await SchedulerBinding.instance.endOfFrame;
+      if (!mounted || generation != _generation) return;
+      final time = watch.elapsedMicroseconds / 1000000;
+      final dt = (time - previousTime).clamp(0.0, .05).toDouble();
+      previousTime = time;
+      final end = point + speed * dt;
+      double? first;
+      for (var i = 0; i < 7; i++) {
+        final t = stoneContact(point, end, towerStone(size, i), 22);
+        if (t != null && (first == null || t < first)) first = t;
+      }
+      hit = first != null;
+      point = first == null ? end : Offset.lerp(point, end, first)!;
+      setState(() => _ball = Offset(point.dx / size.width, point.dy / size.height));
+      if (point.dx < -22 || point.dx > size.width + 22 || point.dy < -22) break;
     }
-    final hit = (_ball - const Offset(.5, .25)).distance < .17;
     if (!hit) {
       _misses++;
       SoundService.instance.playEvent(GameSoundEvent.softMiss);
       await Future<void>.delayed(const Duration(milliseconds: 600));
-      if (mounted) _reset();
+      if (mounted && generation == _generation) _reset();
       return;
     }
     HapticFeedback.heavyImpact();
     SoundService.instance.playEvent(GameSoundEvent.stoneCrash);
+    _throwing = false;
     _startRebuild();
   }
 
@@ -171,8 +195,8 @@ class _SevenStonesPageState extends State<SevenStonesPage>
       _phase = _SevenPhase.won;
       _wins++;
     });
-    await ScoreService.instance.addStars(3);
-    await SoundService.instance.playEvent(GameSoundEvent.humanVictory);
+    unawaited(ScoreService.instance.addStars(3));
+    unawaited(SoundService.instance.playEvent(GameSoundEvent.humanVictory));
   }
 
   String get _title {
@@ -180,7 +204,7 @@ class _SevenStonesPageState extends State<SevenStonesPage>
       case _SevenPhase.throwBall:
         return '1 ـ ارمِ الطابة لإسقاط الحجارة';
       case _SevenPhase.rebuild:
-        return '2 ـ ابنِ البرج قبل وصول المدافع';
+        return '2 ـ ابنِ البرج قبل انتهاء الوقت';
       case _SevenPhase.won:
         return 'نجحت! أعدت بناء الحجارة السبع';
       case _SevenPhase.lost:
@@ -195,11 +219,18 @@ class _SevenStonesPageState extends State<SevenStonesPage>
         title: const Text('سبع حجارة'),
         actions: <Widget>[IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded))],
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 7, 12, 12),
-        child: Column(
+      body: GameBackdrop(
+        palette: GamePalettes.field,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 7, 12, 12),
+          child: Column(
           children: <Widget>[
-            _SevenHeader(title: _title, phase: _phase, rebuilt: _rebuilt, seconds: _seconds, wins: _wins, misses: _misses),
+            GameHeroPanel(
+              palette: GamePalettes.field,
+              title: _title,
+              subtitle: 'الحجارة: $_rebuilt/7  •  الوقت: $_seconds  •  الفوز: $_wins  •  الإخفاق: $_misses',
+              icon: Icons.layers_rounded,
+            ),
             const SizedBox(height: 7),
             Expanded(
               child: LayoutBuilder(
@@ -210,6 +241,7 @@ class _SevenStonesPageState extends State<SevenStonesPage>
                     onPanStart: _panStart,
                     onPanUpdate: _panUpdate,
                     onPanEnd: (details) => _panEnd(details, size),
+                    onPanCancel: () => setState(() { _dragStart = null; _aim = Offset.zero; }),
                     onTapUp: (details) {
                       if (_phase != _SevenPhase.rebuild) return;
                       for (var index = 0; index < _scattered.length; index++) {
@@ -241,6 +273,7 @@ class _SevenStonesPageState extends State<SevenStonesPage>
             const SizedBox(height: 7),
             _SevenInstructions(phase: _phase, onRestart: _reset),
           ],
+          ),
         ),
       ),
     );
@@ -306,17 +339,15 @@ class _SevenPainter extends CustomPainter {
       _tower(canvas, size, rebuilt);
       final movingBall = Offset(size.width * (.08 + defenderValue * .84), size.height * .89);
       _ball(canvas, movingBall, 20);
-      final label = TextPainter(text: const TextSpan(text: 'طابة المدافع', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)), textDirection: TextDirection.rtl)..layout();
+      final label = TextPainter(text: const TextSpan(text: 'مؤشر الوقت', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)), textDirection: TextDirection.rtl)..layout();
       label.paint(canvas, movingBall + Offset(-label.width / 2, 24));
     }
   }
 
   void _tower(Canvas canvas, Size size, int count) {
-    final centerX = size.width * .5;
-    final baseY = size.height * .31;
     for (var i = 0; i < count; i++) {
-      final width = size.width * (.27 - i * .016);
-      _stone(canvas, Offset(centerX, baseY - i * 12), width, 14, i);
+      final rect = towerStone(size, i);
+      _stone(canvas, rect.center, rect.width, rect.height, i);
     }
   }
 

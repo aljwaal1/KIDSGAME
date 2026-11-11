@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import '../physics/contact_geometry.dart';
 
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 import '../widgets/confetti_overlay.dart';
-import '../widgets/game_header.dart';
 
 class PenaltyShootoutPage extends StatefulWidget {
   const PenaltyShootoutPage({super.key});
@@ -34,6 +36,7 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
   int? _keeperZone;
   int? _secretShot;
   String? _resultText;
+  int _generation = 0;
 
   @override
   void initState() {
@@ -51,6 +54,7 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
   }
 
   void _reset() {
+    _generation++;
     _kickAnimation.reset();
     setState(() {
       _playerOneShoots = true;
@@ -73,14 +77,13 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
     _reset();
   }
 
-  int _zoneFromTap(Offset point, Size size) {
-    final relativeX = (point.dx / size.width).clamp(0.0, 0.999);
-    return (relativeX * 3).floor();
-  }
-
   void _tapPitch(Offset point, Size size) {
     if (_finished || _animating || _handoffCover) return;
-    final zone = _zoneFromTap(point, size);
+    final zone = penaltyZone(point, size);
+    if (zone == null) {
+      SoundService.instance.playEvent(GameSoundEvent.blockedMove);
+      return;
+    }
 
     if (_againstBot) {
       if (_playerOneShoots) {
@@ -104,6 +107,7 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
   }
 
   Future<void> _resolveKick(int shot, int keeper, bool playerOneShot) async {
+    final generation = ++_generation;
     final goal = shot != keeper;
     SoundService.instance.playEvent(GameSoundEvent.penaltyKick);
     setState(() {
@@ -111,6 +115,14 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
       _keeperZone = keeper;
       _animating = true;
       _resultText = null;
+    });
+    try {
+      await _kickAnimation.forward(from: 0).orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!mounted || generation != _generation) return;
+    setState(() {
       if (playerOneShot) {
         _playerOneKicks++;
         if (goal) _playerOneGoals++;
@@ -120,12 +132,10 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
       }
     });
 
-    await _kickAnimation.forward(from: 0);
-    if (!mounted) return;
     setState(() => _resultText = goal ? 'هــدف!' : 'تصدٍ رائع!');
     SoundService.instance.playEvent(goal ? GameSoundEvent.penaltyNet : GameSoundEvent.penaltySave);
     await Future<void>.delayed(const Duration(milliseconds: 850));
-    if (!mounted) return;
+    if (!mounted || generation != _generation) return;
 
     final roundComplete = _playerOneKicks >= 5 &&
         _playerOneKicks == _playerTwoKicks &&
@@ -177,15 +187,18 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
       data: media.copyWith(textScaler: const TextScaler.linear(1.0)),
       child: ConfettiOverlay(
         key: _confettiKey,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-          child: Column(
+        child: GameBackdrop(
+          palette: GamePalettes.field,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+            child: Column(
             children: <Widget>[
-            GameHeader(
+            GameHeroPanel(
+              palette: GamePalettes.field,
               title: 'ركلات الترجيح',
               subtitle: _instruction,
-              color: const Color(0xFF087F5B),
-              onReset: _reset,
+              icon: Icons.sports_soccer_rounded,
+              trailing: IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded, color: Colors.white)),
             ),
             const SizedBox(height: 6),
             Row(
@@ -298,6 +311,7 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
               ),
             ),
             ],
+            ),
           ),
         ),
       ),
@@ -472,10 +486,11 @@ class _GoalkeeperSprite extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final targetX = zone == null ? .5 : (.25 + zone! * .25);
-    final x = .5 + (targetX - .5) * progress;
+    final dive = Curves.easeOutCubic.transform(((progress - .12) / .78).clamp(0.0, 1.0).toDouble());
+    final x = .5 + (targetX - .5) * dive;
     final y = .48 - .08 * progress;
-    final width = size.width * .31;
-    final height = size.height * .37;
+    final width = size.width * .25;
+    final height = size.height * .30;
     final direction = (zone ?? 1) - 1;
     return Positioned(
       left: x * size.width - width / 2,
@@ -483,7 +498,7 @@ class _GoalkeeperSprite extends StatelessWidget {
       width: width,
       height: height,
       child: Transform.rotate(
-        angle: direction * .48 * progress,
+        angle: direction * .62 * dive,
         child: Image.asset(
           'assets/images/puzzle/penalty_keeper_v2.png',
           fit: BoxFit.contain,
@@ -512,7 +527,8 @@ class _BallSprite extends StatelessWidget {
       size.width * (.10 + .80 * (((zone ?? 1) + .5) / 3)),
       size.height * .424,
     );
-    final position = zone == null ? start : Offset.lerp(start, target, progress)!;
+    final arc = Offset(0, -size.height * .085 * math.sin(math.pi * progress));
+    final position = zone == null ? start : Offset.lerp(start, target, progress)! + arc;
     final diameter = size.width * (.115 - .045 * progress);
     return Positioned(
       left: position.dx - diameter / 2,
@@ -538,12 +554,7 @@ class _PenaltyPitchPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final goal = Rect.fromLTWH(
-      size.width * 0.10,
-      size.height * 0.27,
-      size.width * 0.80,
-      size.height * 0.28,
-    );
+    final goal = penaltyGoal(size);
 
     if (showTargets) _drawTargets(canvas, goal);
 

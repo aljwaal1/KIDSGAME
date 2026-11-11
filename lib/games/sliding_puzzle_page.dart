@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/game_header.dart';
 
@@ -35,8 +36,9 @@ class _SlidingPuzzlePageState extends State<SlidingPuzzlePage> {
   }
 
   Future<void> _loadBest() async {
-    final value = await ScoreService.instance.getBestMoves(difficultyKey);
-    if (mounted) setState(() => bestMoves = value);
+    final key = difficultyKey;
+    final value = await ScoreService.instance.getBestMoves(key);
+    if (mounted && key == difficultyKey) setState(() => bestMoves = value);
   }
 
   void setDifficulty(PuzzleDifficulty value) {
@@ -73,8 +75,12 @@ class _SlidingPuzzlePageState extends State<SlidingPuzzlePage> {
   }
 
   void move(int index) {
+    if (solvedCelebrated) return;
     final empty = tiles.indexOf(0);
-    if (!movableNeighbors(empty).contains(index)) return;
+    if (!movableNeighbors(empty).contains(index)) {
+      SoundService.instance.playEvent(GameSoundEvent.blockedMove);
+      return;
+    }
     SoundService.instance.playEvent(GameSoundEvent.tileSlide);
     setState(() { tiles[empty] = tiles[index]; tiles[index] = 0; moves++; });
     if (solved && !solvedCelebrated) {
@@ -84,7 +90,8 @@ class _SlidingPuzzlePageState extends State<SlidingPuzzlePage> {
       confettiKey.currentState?.burst();
       final stars = moves <= gridSize * gridSize * 3 ? 3 : 1;
       ScoreService.instance.addStars(stars);
-      ScoreService.instance.reportMoves(difficultyKey, moves).then((isNewBest) { if (isNewBest && mounted) setState(() => bestMoves = moves); });
+      final key = difficultyKey, record = moves;
+      ScoreService.instance.reportMoves(key, record).then((isNewBest) { if (isNewBest && mounted && key == difficultyKey) setState(() => bestMoves = record); });
     }
   }
 
@@ -99,9 +106,11 @@ class _SlidingPuzzlePageState extends State<SlidingPuzzlePage> {
     final bestText = bestMoves != null ? '  •  أفضل: $bestMoves' : '';
     return ConfettiOverlay(
       key: confettiKey,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-        child: Column(
+      child: GameBackdrop(
+        palette: GamePalettes.puzzle,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+          child: Column(
           children: <Widget>[
             GameHeader(title: 'بزل الأرقام', subtitle: solved ? 'ممتاز، رتبت الأرقام 🎉' : 'الحركات: $moves$bestText', color: const Color(0xFFF97316), onReset: shuffle),
             const SizedBox(height: 8),
@@ -126,6 +135,7 @@ class _SlidingPuzzlePageState extends State<SlidingPuzzlePage> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

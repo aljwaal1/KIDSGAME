@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
 import '../services/sound_service.dart';
+import '../theme/game_design_system.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/game_header.dart';
 
@@ -92,14 +93,15 @@ class _SnakesAndLaddersPageState extends State<SnakesAndLaddersPage> {
     var text = 'تقدم اللاعب ${turn + 1} $rolled خطوات';
     if (landingSquare > 100) {
       text = 'تحتاج رقمًا مناسبًا للوصول إلى 100';
+      SoundService.instance.playEvent(GameSoundEvent.blockedMove);
     } else {
-      SoundService.instance.playEvent(GameSoundEvent.tokenStep);
       for (var square = startPosition + 1; square <= landingSquare; square++) {
         if (!mounted || run != _rollGeneration) return;
         setState(() {
           positions[turn] = square;
           event = 'اللاعب ${turn + 1} يتحرك إلى الخانة $square';
         });
+        SoundService.instance.playEvent(GameSoundEvent.tokenStep);
         HapticFeedback.selectionClick();
         await Future<void>.delayed(const Duration(milliseconds: 320));
       }
@@ -165,9 +167,11 @@ class _SnakesAndLaddersPageState extends State<SnakesAndLaddersPage> {
     final subtitle = winner == null ? 'دور اللاعب ${player + 1} — $event' : event;
     return ConfettiOverlay(
       key: confettiKey,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Column(children: <Widget>[
+      child: GameBackdrop(
+        palette: GamePalettes.traditional,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Column(children: <Widget>[
           GameHeader(title: 'السلم والثعبان', subtitle: subtitle, color: const Color(0xFF16A34A), onReset: _reset),
           const SizedBox(height: 6),
           Row(children: <Widget>[
@@ -240,7 +244,8 @@ class _SnakesAndLaddersPageState extends State<SnakesAndLaddersPage> {
               ),
             ),
           ),
-        ]),
+          ]),
+        ),
       ),
     );
   }
