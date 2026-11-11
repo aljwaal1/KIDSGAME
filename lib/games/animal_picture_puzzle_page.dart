@@ -60,8 +60,9 @@ class _AnimalPicturePuzzlePageState extends State<AnimalPicturePuzzlePage> {
   }
 
   Future<void> _loadBest() async {
-    final value = await ScoreService.instance.getBestMoves(scoreKey);
-    if (mounted) setState(() => bestMoves = value);
+    final key = scoreKey;
+    final value = await ScoreService.instance.getBestMoves(key);
+    if (mounted && key == scoreKey) setState(() => bestMoves = value);
   }
 
   void _choosePicture(int index) {
@@ -96,7 +97,7 @@ class _AnimalPicturePuzzlePageState extends State<AnimalPicturePuzzlePage> {
   }
 
   void _swapTiles(int sourceValue, int targetValue) {
-    if (sourceValue == targetValue) return;
+    if (solvedCelebrated || sourceValue == targetValue) return;
     final sourceIndex = tiles.indexOf(sourceValue);
     final targetIndex = tiles.indexOf(targetValue);
     SoundService.instance.playEvent(GameSoundEvent.tileSlide);
@@ -111,6 +112,7 @@ class _AnimalPicturePuzzlePageState extends State<AnimalPicturePuzzlePage> {
   }
 
   void _selectOrSwap(int value) {
+    if (solvedCelebrated) return;
     if (selectedTile == null) {
       SoundService.instance.playEvent(GameSoundEvent.pieceSelect);
       setState(() => selectedTile = value);

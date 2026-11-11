@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
@@ -42,15 +43,15 @@ class _RingGuessPageState extends State<RingGuessPage> with SingleTickerProvider
       revealed = true;
     });
     if (index == ringIndex) {
-      await ScoreService.instance.addStars(2);
-      await SoundService.instance.playEvent(GameSoundEvent.treasureFound);
+      unawaited(ScoreService.instance.addStars(2));
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.treasureFound));
       if (!mounted) return;
       setState(() {
         score++;
         message = 'أحسنت! وجدت الخاتم';
       });
     } else {
-      await SoundService.instance.playEvent(GameSoundEvent.softMiss);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.softMiss));
       if (!mounted) return;
       setState(() => message = 'ليس هنا، كان الخاتم في يد أخرى');
     }

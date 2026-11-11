@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
@@ -16,6 +17,7 @@ class ShapeShadowPage extends StatefulWidget {
 class _ShapeShadowPageState extends State<ShapeShadowPage> {
   final Random _random = Random();
   int score = 0;
+  bool _answerLocked = false;
   late _ShapeItem target;
   late List<_ShapeItem> choices;
 
@@ -41,18 +43,24 @@ class _ShapeShadowPageState extends State<ShapeShadowPage> {
   }
 
   Future<void> _pick(_ShapeItem item) async {
-    if (item.name == target.name) {
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
-      await ScoreService.instance.addStars(2);
+    if (_answerLocked) return;
+    _answerLocked = true;
+    final correct = item.name == target.name;
+    if (correct) {
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.correctAnswer));
+      unawaited(ScoreService.instance.addStars(2));
       if (!mounted) return;
       setState(() => score++);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أحسنت! هذا هو الظل الصحيح')));
-      Future<void>.delayed(const Duration(milliseconds: 450), _round);
     } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.wrongAnswer));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ليس هذا، جرّب ظلًا آخر')));
     }
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    if (!mounted) return;
+    _answerLocked = false;
+    if (correct) _round();
   }
 
   @override

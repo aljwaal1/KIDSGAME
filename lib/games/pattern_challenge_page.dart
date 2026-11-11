@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
@@ -15,6 +16,7 @@ class PatternChallengePage extends StatefulWidget {
 class _PatternChallengePageState extends State<PatternChallengePage> {
   final Random _random = Random();
   int score = 0;
+  bool _answerLocked = false;
   late List<_PatternShape> pattern;
   late _PatternShape answer;
   late List<_PatternShape> choices;
@@ -42,17 +44,23 @@ class _PatternChallengePageState extends State<PatternChallengePage> {
   }
 
   Future<void> _pick(_PatternShape item) async {
-    if (item.name == answer.name) {
-      await ScoreService.instance.addStars(2);
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
+    if (_answerLocked) return;
+    _answerLocked = true;
+    final correct = item.name == answer.name;
+    if (correct) {
+      unawaited(ScoreService.instance.addStars(2));
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.correctAnswer));
       if (!mounted) return;
       setState(() => score++);
-      _round();
     } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.wrongAnswer));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('انظر للنمط مرة أخرى')));
     }
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    if (!mounted) return;
+    _answerLocked = false;
+    if (correct) _round();
   }
 
   @override

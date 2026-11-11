@@ -47,6 +47,7 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
   double _paintAmount = 0;
   bool _completed = false;
   bool _voiceDisposed = false;
+  int _speechRequest = 0;
   String _voiceLanguage = 'ar-SA';
   Offset? _lastPoint;
 
@@ -94,16 +95,20 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
   }
 
   Future<void> _speakLetter({Duration? delay}) async {
+    final request = ++_speechRequest;
     if (_voiceDisposed || _voiceVolume == 0) return;
     if (delay != null) await Future<void>.delayed(delay);
     if (_voiceDisposed || _voiceVolume == 0) return;
+    if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
     if (await LetterVoiceService.playArabic(_letter)) return;
+    if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
     try {
       await _tts.stop();
       await _tts.setLanguage(_voiceLanguage);
       await _tts.setSpeechRate(0.48);
       await _tts.setPitch(1.0);
       await _tts.setVolume(_voiceVolume);
+      if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
       await _tts.speak(_letterName);
     } catch (error) {
       debugPrint('تعذر نطق الحرف $_letterName: $error');
@@ -185,6 +190,7 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
   @override
   void dispose() {
     _voiceDisposed = true;
+    _speechRequest++;
     unawaited(_tts.stop());
     super.dispose();
   }

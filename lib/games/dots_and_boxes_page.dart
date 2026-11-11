@@ -56,7 +56,7 @@ class _DotsAndBoxesPageState extends State<DotsAndBoxesPage> {
     _reset();
   }
 
-  void _tap(TapDownDetails details, Size size) {
+  void _tap(TapUpDetails details, Size size) {
     if (finished || botMode && player > 0) return;
     final cell = size.width / n, p = details.localPosition;
     final hr = (p.dy / cell).round().clamp(0, n).toInt();
@@ -70,7 +70,7 @@ class _DotsAndBoxesPageState extends State<DotsAndBoxesPage> {
 
   void _claim(bool horizontal, int index) {
     final edges = horizontal ? h : v;
-    if (edges[index] >= 0) return;
+    if (edges[index] >= 0) { SoundService.instance.playEvent(GameSoundEvent.blockedMove); return; }
     SoundService.instance.playEvent(GameSoundEvent.drawLine);
     HapticFeedback.selectionClick();
     setState(() {
@@ -220,7 +220,7 @@ class _DotsAndBoxesPageState extends State<DotsAndBoxesPage> {
                   children: <Widget>[
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTapDown: (details) => _tap(details, Size.square(boardSize)),
+                      onTapUp: (details) => _tap(details, Size.square(boardSize)),
                       child: CustomPaint(size: Size.square(boardSize), painter: _DotsPainter(h, v, owners)),
                     ),
                     if (h.every((edge) => edge < 0) && v.every((edge) => edge < 0))

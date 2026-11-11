@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
@@ -18,6 +19,7 @@ class _QuickMathPageState extends State<QuickMathPage> {
   int b = 3;
   bool plus = true;
   int score = 0;
+  bool _answerLocked = false;
   late List<int> options;
 
   int get answer => plus ? a + b : a - b;
@@ -46,17 +48,23 @@ class _QuickMathPageState extends State<QuickMathPage> {
   }
 
   Future<void> _pick(int value) async {
-    if (value == answer) {
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
-      await ScoreService.instance.addStars(1);
+    if (_answerLocked) return;
+    _answerLocked = true;
+    final correct = value == answer;
+    if (correct) {
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.correctAnswer));
+      unawaited(ScoreService.instance.addStars(1));
       if (!mounted) return;
       setState(() => score++);
-      _round();
     } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.wrongAnswer));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حاول مرة أخرى')));
     }
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    if (!mounted) return;
+    _answerLocked = false;
+    if (correct) _round();
   }
 
   @override

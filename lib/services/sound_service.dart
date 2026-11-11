@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_audio_catalog.dart';
 import 'game_audio_event.dart';
+import 'audio_arbiter.dart';
 
 enum SoundLevel { high, medium, low, muted }
 
@@ -18,6 +19,8 @@ class SoundService {
     AudioChannel.result: AudioPlayer(playerId: 'result-effects'),
     AudioChannel.voice: AudioPlayer(playerId: 'voice-assets'),
   };
+  final _arbiter = AudioArbiter();
+  final _operations = <AudioChannel, Future<void>>{};
   final Map<GameSoundEvent, DateTime> _lastPlayed = <GameSoundEvent, DateTime>{};
 
   final ValueNotifier<SoundLevel> levelNotifier = ValueNotifier<SoundLevel>(SoundLevel.medium);
@@ -65,7 +68,7 @@ class SoundService {
     final previous = _lastPlayed[event];
     if (previous != null && now.difference(previous) < cue.cooldown) return false;
     _lastPlayed[event] = now;
-    return _playAsset(cue.asset, cue.channel, cue.gain * volumeBoost);
+    return _playAsset(cue.asset, cue.channel, cue.gain * volumeBoost, priority: cue.priority);
   }
 
   Future<bool> playVoiceAsset(String fileName, {double gain = 1.0}) {
@@ -73,11 +76,24 @@ class SoundService {
     return _playAsset(fileName, AudioChannel.voice, gain);
   }
 
-  Future<bool> _playAsset(String asset, AudioChannel channel, double gain) async {
+  Future<bool> _playAsset(String asset, AudioChannel channel, double gain, {int priority = 1}) async {
+    if (isMuted) return false;
+    final ticket = _arbiter.acquire(channel.name, priority, DateTime.now(),
+        channel == AudioChannel.result ? Duration(milliseconds: priority >= 4 ? 1200 : 300) : Duration.zero);
+    if (ticket == null) return false;
+    final operation = _performPlay(_operations[channel] ?? Future<void>.value(), asset, channel, gain, ticket);
+    _operations[channel] = operation.then<void>((_) {});
+    return operation;
+  }
+
+  Future<bool> _performPlay(Future<void> previous, String asset, AudioChannel channel, double gain, int ticket) async {
     final player = _players[channel]!;
     try {
+      await previous;
+      if (isMuted || !_arbiter.isCurrent(channel.name, ticket)) return false;
       lastErrorNotifier.value = null;
       await player.stop();
+      if (isMuted || !_arbiter.isCurrent(channel.name, ticket)) return false;
       await player.play(
         AssetSource('sounds/$asset'),
         volume: (gain * levelFactor).clamp(0.0, 1.0).toDouble(),
@@ -104,12 +120,22 @@ class SoundService {
     return _playAsset(fileName, channel, .68 * volumeBoost);
   }
 
-  Future<void> stopVoiceAwareAudio() => Future.wait(<Future<void>>[
-        _players[AudioChannel.voice]!.stop(),
-        _players[AudioChannel.ui]!.stop(),
-      ]);
+  Future<void> _stopChannel(AudioChannel channel) {
+    _arbiter.invalidate(channel.name);
+    final stopped = (_operations[channel] ?? Future<void>.value()).then((_) => _players[channel]!.stop());
+    _operations[channel] = stopped;
+    return stopped;
+  }
 
-  Future<void> stopAll() => Future.wait(_players.values.map((player) => player.stop()));
+  Future<void> stopVoiceAwareAudio() async {
+    await Future.wait([_stopChannel(AudioChannel.voice), _stopChannel(AudioChannel.ui)]);
+  }
+
+  Future<void> stopAll() async {
+    _arbiter.invalidateAll();
+    _lastPlayed.clear();
+    await Future.wait(_players.keys.map(_stopChannel));
+  }
 
   Future<void> setLevel(SoundLevel level) async {
     if (levelNotifier.value == level) return;

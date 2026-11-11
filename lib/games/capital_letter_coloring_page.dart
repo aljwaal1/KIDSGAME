@@ -37,6 +37,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
   bool completed = false;
   final FlutterTts _letterVoice = FlutterTts();
   bool _voiceDisposed = false;
+  int _speechRequest = 0;
   String _voiceLanguage = 'en-US';
 
   String get letter => letters[letterIndex];
@@ -147,6 +148,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
   }
 
   Future<void> _sayLetterValue(String value, {bool afterCelebration = false, Duration? delay}) async {
+    final request = ++_speechRequest;
     if (_voiceVolume == 0 || _voiceDisposed) return;
     if (delay != null) await Future<void>.delayed(delay);
     if (afterCelebration) {
@@ -155,13 +157,16 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
     }
     final volume = _voiceVolume;
     if (volume == 0 || _voiceDisposed) return;
+    if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
     if (await LetterVoiceService.playEnglish(value)) return;
+    if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
     try {
       await _letterVoice.stop();
       await _letterVoice.setLanguage(_voiceLanguage);
       await _letterVoice.setSpeechRate(0.46);
       await _letterVoice.setPitch(1.0);
       await _letterVoice.setVolume(volume);
+      if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
       await _letterVoice.speak(value.toUpperCase());
     } catch (error) {
       debugPrint('تعذر نطق الحرف الإنجليزي $value: $error');
@@ -170,6 +175,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
         await _letterVoice.setSpeechRate(0.46);
         await _letterVoice.setPitch(1.0);
         await _letterVoice.setVolume(volume);
+        if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
         await _letterVoice.speak(value.toUpperCase());
       } catch (retryError) {
         debugPrint('فشل إعادة محاولة نطق الحرف الإنجليزي $value: $retryError');
@@ -184,6 +190,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
   @override
   void dispose() {
     _voiceDisposed = true;
+    _speechRequest++;
     unawaited(_letterVoice.stop());
     super.dispose();
   }

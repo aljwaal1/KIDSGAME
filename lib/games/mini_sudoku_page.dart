@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
@@ -38,18 +39,18 @@ class _MiniSudokuPageState extends State<MiniSudokuPage> {
     busy = true;
     if (solution[selected] == number) {
       setState(() => values[selected] = number);
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.correctAnswer));
       if (!values.contains(0)) {
         completed = true;
-        await ScoreService.instance.addStars(5);
-        await SoundService.instance.playEvent(GameSoundEvent.humanVictory);
+        unawaited(ScoreService.instance.addStars(5));
+        unawaited(SoundService.instance.playEvent(GameSoundEvent.humanVictory));
         if (!mounted) return;
         setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ممتاز! أكملت السودوكو')));
       }
     } else {
       setState(() => mistakes++);
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.wrongAnswer));
     }
     busy = false;
   }

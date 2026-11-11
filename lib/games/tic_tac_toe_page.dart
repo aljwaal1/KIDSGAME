@@ -53,7 +53,8 @@ class _TicTacToePageState extends State<TicTacToePage> with SingleTickerProvider
   }
 
   void play(int index) {
-    if (board[index].isNotEmpty || finished || aiThinking) return;
+    if (finished || aiThinking) return;
+    if (board[index].isNotEmpty) { SoundService.instance.playEvent(GameSoundEvent.blockedMove); return; }
     if (mode == TicTacMode.computer && player == 'O') return;
     _place(index);
   }

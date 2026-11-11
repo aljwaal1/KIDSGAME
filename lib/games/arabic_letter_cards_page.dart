@@ -43,6 +43,7 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
   String _voiceLanguage = 'ar-SA';
   double _dragStartX = 0;
   bool _disposed = false;
+  int _speechRequest = 0;
 
   String get _letter => _letters[_index];
   String get _name => _names[_letter] ?? _letter;
@@ -86,15 +87,20 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
     }
   }
 
-  Future<void> _speak() async {
+  Future<void> _speak({Duration delay = Duration.zero}) async {
+    final request = ++_speechRequest;
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
     if (_disposed || _volume == 0) return;
+    if (_disposed || _volume == 0 || request != _speechRequest) return;
     if (await LetterVoiceService.playArabic(_letter)) return;
+    if (_disposed || _volume == 0 || request != _speechRequest) return;
     try {
       await _tts.stop();
       await _tts.setLanguage(_voiceLanguage);
       await _tts.setSpeechRate(0.48);
       await _tts.setPitch(1.0);
       await _tts.setVolume(_volume);
+      if (_disposed || _volume == 0 || request != _speechRequest) return;
       await _tts.speak(_name);
     } catch (error) {
       debugPrint('تعذر نطق $_name: $error');
@@ -104,12 +110,13 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
   void _go(int delta) {
     setState(() => _index = (_index + delta + _letters.length) % _letters.length);
     SoundService.instance.playEvent(GameSoundEvent.uiSelect);
-    unawaited(Future<void>.delayed(const Duration(milliseconds: 100), _speak));
+    unawaited(_speak(delay: const Duration(milliseconds: 100)));
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _speechRequest++;
     unawaited(_tts.stop());
     super.dispose();
   }

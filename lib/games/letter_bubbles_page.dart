@@ -49,6 +49,7 @@ class _BubbleLettersPageState extends State<BubbleLettersPage> with SingleTicker
   final GlobalKey<ConfettiOverlayState> confettiKey = GlobalKey<ConfettiOverlayState>();
   final FlutterTts _letterVoice = FlutterTts();
   bool _voiceDisposed = false;
+  int _speechRequest = 0;
   String _voiceLanguage = 'ar-SA';
 
   @override
@@ -68,6 +69,7 @@ class _BubbleLettersPageState extends State<BubbleLettersPage> with SingleTicker
   @override
   void dispose() {
     _voiceDisposed = true;
+    _speechRequest++;
     unawaited(_letterVoice.stop());
     driftController.dispose();
     super.dispose();
@@ -122,24 +124,29 @@ class _BubbleLettersPageState extends State<BubbleLettersPage> with SingleTicker
   }
 
   Future<void> _speakLetter(String value, {Duration delay = Duration.zero}) async {
+    final request = ++_speechRequest;
     final volume = _voiceVolume;
     if (_voiceDisposed || volume == 0 || value.isEmpty) return;
     if (delay > Duration.zero) await Future<void>.delayed(delay);
     if (_voiceDisposed || _voiceVolume == 0) return;
     final name = _arabicSpokenLetterNames[value] ?? _arabicLetterNames[value] ?? value;
+    if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
     if (await LetterVoiceService.playArabic(value)) return;
+    if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
     try {
       await _letterVoice.stop();
       await _letterVoice.setLanguage(_voiceLanguage);
       await _letterVoice.setSpeechRate(0.48);
       await _letterVoice.setPitch(1.0);
       await _letterVoice.setVolume(_voiceVolume);
+      if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
       await _letterVoice.speak(name);
     } catch (error) {
       debugPrint('تعذر نطق الحرف $name: $error');
       try {
         await _selectArabicLanguage();
         await _letterVoice.setVolume(_voiceVolume);
+        if (_voiceDisposed || _voiceVolume == 0 || request != _speechRequest) return;
         await _letterVoice.speak(name);
       } catch (retryError) {
         debugPrint('فشل إعادة محاولة نطق $name: $retryError');
@@ -149,16 +156,16 @@ class _BubbleLettersPageState extends State<BubbleLettersPage> with SingleTicker
 
   Future<void> _speakTarget({Duration delay = Duration.zero}) => _speakLetter(target, delay: delay);
 
+  int _roundGeneration = 0;
+
   void createRound({bool resetScore = false}) {
+    _roundGeneration++;
+    _speechRequest++;
+    if (resetScore) { score = 0; mistakes = 0; streak = 0; }
     target = _arabicLetters[random.nextInt(_arabicLetters.length)];
     final count = (3 + (score ~/ 5)).clamp(3, 6).toInt();
     bubbles = List<String>.generate(count, (_) => _arabicLetters[random.nextInt(_arabicLetters.length)]);
     bubbles[random.nextInt(count)] = target;
-    if (resetScore) {
-      score = 0;
-      mistakes = 0;
-      streak = 0;
-    }
   }
 
   void newRound({bool resetScore = false}) {
@@ -169,6 +176,8 @@ class _BubbleLettersPageState extends State<BubbleLettersPage> with SingleTicker
 
   void pop(int index) {
     final selectedLetter = bubbles[index];
+    if (selectedLetter.isEmpty || !bubbles.contains(target)) return;
+    final generation = _roundGeneration;
     var next = false;
     setState(() {
       if (selectedLetter == target) {
@@ -197,7 +206,7 @@ class _BubbleLettersPageState extends State<BubbleLettersPage> with SingleTicker
         if (ok && mounted) setState(() => bestStreak = streak);
       });
       Future<void>.delayed(const Duration(milliseconds: 980), () {
-        if (mounted) newRound();
+        if (mounted && generation == _roundGeneration) newRound();
       });
     }
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
@@ -17,6 +18,7 @@ class _OddOneOutPageState extends State<OddOneOutPage> {
   final Random _random = Random();
   int level = 1;
   int score = 0;
+  bool _answerLocked = false;
   late List<_OddItem> items;
   late int correctIndex;
 
@@ -57,21 +59,27 @@ class _OddOneOutPageState extends State<OddOneOutPage> {
   }
 
   Future<void> _answer(int index) async {
-    if (index == correctIndex) {
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
-      await ScoreService.instance.addStars(2);
+    if (_answerLocked) return;
+    _answerLocked = true;
+    final correct = index == correctIndex;
+    if (correct) {
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.correctAnswer));
+      unawaited(ScoreService.instance.addStars(2));
       if (!mounted) return;
       setState(() {
         score++;
         level++;
       });
       _show('رائع! وجدت المختلف ⭐');
-      Future<void>.delayed(const Duration(milliseconds: 450), _newRound);
     } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.wrongAnswer));
       if (!mounted) return;
       _show('حاول مرة أخرى، ركّز في المجموعة');
     }
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    if (!mounted) return;
+    _answerLocked = false;
+    if (correct) _newRound();
   }
 
   void _show(String text) {

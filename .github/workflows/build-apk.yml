@@ -117,6 +117,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Verify packaged game audio
+        run: bash tool/verify_packaged_audio.sh build/app/outputs/flutter-apk/app-release.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

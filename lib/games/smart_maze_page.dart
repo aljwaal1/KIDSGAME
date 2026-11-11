@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
@@ -26,10 +27,13 @@ class _SmartMazePageState extends State<SmartMazePage> {
     final int col = hero % size;
     final int nr = row + dr;
     final int nc = col + dc;
-    if (nr < 0 || nr >= size || nc < 0 || nc >= size) return;
+    if (nr < 0 || nr >= size || nc < 0 || nc >= size) {
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.blockedMove));
+      return;
+    }
     final int next = nr * size + nc;
     if (walls.contains(next)) {
-      await SoundService.instance.playEvent(GameSoundEvent.blockedMove);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.blockedMove));
       return;
     }
     busy = true;
@@ -37,11 +41,11 @@ class _SmartMazePageState extends State<SmartMazePage> {
       hero = next;
       moves++;
     });
-    await SoundService.instance.playEvent(GameSoundEvent.tokenStep);
+    unawaited(SoundService.instance.playEvent(GameSoundEvent.tokenStep));
     if (hero == goal) {
       completed = true;
-      await ScoreService.instance.addStars(moves <= 10 ? 5 : 3);
-      await SoundService.instance.playEvent(GameSoundEvent.humanVictory);
+      unawaited(ScoreService.instance.addStars(moves <= 10 ? 5 : 3));
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.humanVictory));
       if (!mounted) return;
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('وصلت للنجمة خلال $moves خطوة')));

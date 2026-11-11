@@ -36,8 +36,9 @@ class _SlidingPuzzlePageState extends State<SlidingPuzzlePage> {
   }
 
   Future<void> _loadBest() async {
-    final value = await ScoreService.instance.getBestMoves(difficultyKey);
-    if (mounted) setState(() => bestMoves = value);
+    final key = difficultyKey;
+    final value = await ScoreService.instance.getBestMoves(key);
+    if (mounted && key == difficultyKey) setState(() => bestMoves = value);
   }
 
   void setDifficulty(PuzzleDifficulty value) {
@@ -74,8 +75,12 @@ class _SlidingPuzzlePageState extends State<SlidingPuzzlePage> {
   }
 
   void move(int index) {
+    if (solvedCelebrated) return;
     final empty = tiles.indexOf(0);
-    if (!movableNeighbors(empty).contains(index)) return;
+    if (!movableNeighbors(empty).contains(index)) {
+      SoundService.instance.playEvent(GameSoundEvent.blockedMove);
+      return;
+    }
     SoundService.instance.playEvent(GameSoundEvent.tileSlide);
     setState(() { tiles[empty] = tiles[index]; tiles[index] = 0; moves++; });
     if (solved && !solvedCelebrated) {
@@ -85,7 +90,8 @@ class _SlidingPuzzlePageState extends State<SlidingPuzzlePage> {
       confettiKey.currentState?.burst();
       final stars = moves <= gridSize * gridSize * 3 ? 3 : 1;
       ScoreService.instance.addStars(stars);
-      ScoreService.instance.reportMoves(difficultyKey, moves).then((isNewBest) { if (isNewBest && mounted) setState(() => bestMoves = moves); });
+      final key = difficultyKey, record = moves;
+      ScoreService.instance.reportMoves(key, record).then((isNewBest) { if (isNewBest && mounted && key == difficultyKey) setState(() => bestMoves = record); });
     }
   }
 

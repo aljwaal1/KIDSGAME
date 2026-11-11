@@ -93,14 +93,15 @@ class _SnakesAndLaddersPageState extends State<SnakesAndLaddersPage> {
     var text = 'تقدم اللاعب ${turn + 1} $rolled خطوات';
     if (landingSquare > 100) {
       text = 'تحتاج رقمًا مناسبًا للوصول إلى 100';
+      SoundService.instance.playEvent(GameSoundEvent.blockedMove);
     } else {
-      SoundService.instance.playEvent(GameSoundEvent.tokenStep);
       for (var square = startPosition + 1; square <= landingSquare; square++) {
         if (!mounted || run != _rollGeneration) return;
         setState(() {
           positions[turn] = square;
           event = 'اللاعب ${turn + 1} يتحرك إلى الخانة $square';
         });
+        SoundService.instance.playEvent(GameSoundEvent.tokenStep);
         HapticFeedback.selectionClick();
         await Future<void>.delayed(const Duration(milliseconds: 320));
       }

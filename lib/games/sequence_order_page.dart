@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
@@ -62,13 +63,13 @@ class _SequenceOrderPageState extends State<SequenceOrderPage> {
     setState(() => tries++);
     if (solved) {
       completed = true;
-      await ScoreService.instance.addStars(3);
-      await SoundService.instance.playEvent(GameSoundEvent.humanVictory);
+      unawaited(ScoreService.instance.addStars(3));
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.humanVictory));
       if (!mounted) return;
       setState(() => score++);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('رائع! رتبت القصة بشكل صحيح')));
     } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+      unawaited(SoundService.instance.playEvent(GameSoundEvent.wrongAnswer));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حاول ترتيب الأحداث من البداية للنهاية')));
     }

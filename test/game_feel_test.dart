@@ -1,9 +1,30 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:kids_games_arena/physics/hockey_simulation.dart';
+import 'package:kids_games_arena/physics/contact_geometry.dart';
 import 'package:kids_games_arena/services/audio_arbiter.dart';
 
 void main() {
+  test('a fast marble hits a target even between rendered frames', () {
+    expect(circleContact(const Offset(0, 0), const Offset(100, 0),
+        const Offset(50, 0), 10), closeTo(.4, .0001));
+    expect(circleContact(const Offset(0, 11), const Offset(100, 11),
+        const Offset(50, 0), 10), isNull);
+  });
+  test('stone impact occurs at the first visible edge', () {
+    const stone = Rect.fromLTRB(30, 30, 70, 45);
+    expect(stoneContact(const Offset(50, 100), const Offset(50, 0), stone, 10),
+        closeTo(.45, .0001));
+    expect(stoneContact(const Offset(15, 100), const Offset(15, 0), stone, 10), isNull);
+  });
+  test('penalty targets share goal bounds on tall and wide pitches', () {
+    for (final size in [const Size(300, 600), const Size(600, 300)]) {
+      expect(penaltyZone(Offset(size.width * .5, size.height * .85), size), isNull);
+      expect(penaltyZone(Offset(size.width * .23, size.height * .42), size), 0);
+      expect(penaltyZone(Offset(size.width * .50, size.height * .42), size), 1);
+      expect(penaltyZone(Offset(size.width * .77, size.height * .42), size), 2);
+    }
+  });
   test('victory resists low-priority feedback until its hold expires', () {
     final arbiter = AudioArbiter();
     final now = DateTime(2026);
