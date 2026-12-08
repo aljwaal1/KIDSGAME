@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -20,8 +22,37 @@ void main() async {
   runApp(const KidsGamesArenaApp());
 }
 
-class KidsGamesArenaApp extends StatelessWidget {
+class KidsGamesArenaApp extends StatefulWidget {
   const KidsGamesArenaApp({super.key});
+
+  @override
+  State<KidsGamesArenaApp> createState() => _KidsGamesArenaAppState();
+}
+
+class _KidsGamesArenaAppState extends State<KidsGamesArenaApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    final binding = WidgetsBinding.instance;
+    binding.addObserver(this);
+    final state = binding.lifecycleState;
+    unawaited(SoundService.instance
+        .setForeground(state == null || state == AppLifecycleState.resumed));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    unawaited(SoundService.instance
+        .setForeground(state == AppLifecycleState.resumed));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(SoundService.instance.setForeground(false));
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -81,11 +112,26 @@ class _GamesHomeState extends State<GamesHome> {
         selectedIndex: tab,
         onDestinationSelected: _selectTab,
         destinations: const <NavigationDestination>[
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.grid_3x3_outlined), selectedIcon: Icon(Icons.grid_3x3_rounded), label: 'إكس أو'),
-          NavigationDestination(icon: Icon(Icons.extension_outlined), selectedIcon: Icon(Icons.extension_rounded), label: 'البزل'),
-          NavigationDestination(icon: Icon(Icons.bubble_chart_outlined), selectedIcon: Icon(Icons.bubble_chart_rounded), label: 'الحروف'),
-          NavigationDestination(icon: Icon(Icons.build_outlined), selectedIcon: Icon(Icons.build_rounded), label: 'الفحص'),
+          NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'الرئيسية'),
+          NavigationDestination(
+              icon: Icon(Icons.grid_3x3_outlined),
+              selectedIcon: Icon(Icons.grid_3x3_rounded),
+              label: 'إكس أو'),
+          NavigationDestination(
+              icon: Icon(Icons.extension_outlined),
+              selectedIcon: Icon(Icons.extension_rounded),
+              label: 'البزل'),
+          NavigationDestination(
+              icon: Icon(Icons.bubble_chart_outlined),
+              selectedIcon: Icon(Icons.bubble_chart_rounded),
+              label: 'الحروف'),
+          NavigationDestination(
+              icon: Icon(Icons.build_outlined),
+              selectedIcon: Icon(Icons.build_rounded),
+              label: 'الفحص'),
         ],
       ),
     );

@@ -11,7 +11,8 @@ import 'sound_service.dart';
 /// without allowing an older callback to start playback or stop its successor.
 class LetterPronunciation {
   LetterPronunciation({FlutterTts? tts, this.recorded}) : _tts = tts {
-    _sound.levelNotifier.addListener(_volumeChanged);
+    _sound.levelNotifier.addListener(_availabilityChanged);
+    _sound.foregroundNotifier.addListener(_availabilityChanged);
   }
 
   /// Injection seam for verifying the TTS fallback without native audio.
@@ -35,7 +36,7 @@ class LetterPronunciation {
     String? spoken,
     Duration delay = Duration.zero,
   }) async {
-    if (_disposed || _sound.isMuted || letter.isEmpty) return;
+    if (_disposed || !_sound.canPlay || letter.isEmpty) return;
     _owner?._cancel();
     _owner = this;
     final request = ++_generation;
@@ -43,7 +44,7 @@ class LetterPronunciation {
         !_disposed &&
         identical(_owner, this) &&
         request == _generation &&
-        !_sound.isMuted;
+        _sound.canPlay;
 
     try {
       await _pendingStop;
@@ -115,8 +116,8 @@ class LetterPronunciation {
     }
   }
 
-  void _volumeChanged() {
-    if (_sound.isMuted) _cancel();
+  void _availabilityChanged() {
+    if (!_sound.canPlay) _cancel();
   }
 
   void _cancel() {
@@ -140,7 +141,8 @@ class LetterPronunciation {
 
   void dispose() {
     _disposed = true;
-    _sound.levelNotifier.removeListener(_volumeChanged);
+    _sound.levelNotifier.removeListener(_availabilityChanged);
+    _sound.foregroundNotifier.removeListener(_availabilityChanged);
     _cancel();
   }
 }
