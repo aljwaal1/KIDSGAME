@@ -2,32 +2,81 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
-import '../services/letter_voice_service.dart';
+import '../services/letter_pronunciation.dart';
 import '../services/sound_service.dart';
 
 class ArabicLetterColoringPage extends StatefulWidget {
   const ArabicLetterColoringPage({super.key});
 
   @override
-  State<ArabicLetterColoringPage> createState() => _ArabicLetterColoringPageState();
+  State<ArabicLetterColoringPage> createState() =>
+      _ArabicLetterColoringPageState();
 }
 
 class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
   static const List<String> _letters = <String>[
-    'أ','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي',
+    'أ',
+    'ب',
+    'ت',
+    'ث',
+    'ج',
+    'ح',
+    'خ',
+    'د',
+    'ذ',
+    'ر',
+    'ز',
+    'س',
+    'ش',
+    'ص',
+    'ض',
+    'ط',
+    'ظ',
+    'ع',
+    'غ',
+    'ف',
+    'ق',
+    'ك',
+    'ل',
+    'م',
+    'ن',
+    'ه',
+    'و',
+    'ي',
   ];
 
   static const Map<String, String> _letterNames = <String, String>{
-    'أ': 'أَلِف', 'ب': 'بَاء', 'ت': 'تَاء', 'ث': 'ثَاء', 'ج': 'جِيم',
-    'ح': 'حَاء', 'خ': 'خَاء', 'د': 'دَال', 'ذ': 'ذَال', 'ر': 'رَاء',
-    'ز': 'زَاي', 'س': 'سِين', 'ش': 'شِين', 'ص': 'صَاد', 'ض': 'ضَاد',
-    'ط': 'طَاء', 'ظ': 'ظَاء', 'ع': 'عَيْن', 'غ': 'غَيْن', 'ف': 'فَاء',
-    'ق': 'قَاف', 'ك': 'كَاف', 'ل': 'لَام', 'م': 'مِيم', 'ن': 'نُون',
-    'ه': 'هَاء', 'و': 'وَاو', 'ي': 'يَاء',
+    'أ': 'أَلِف',
+    'ب': 'بَاء',
+    'ت': 'تَاء',
+    'ث': 'ثَاء',
+    'ج': 'جِيم',
+    'ح': 'حَاء',
+    'خ': 'خَاء',
+    'د': 'دَال',
+    'ذ': 'ذَال',
+    'ر': 'رَاء',
+    'ز': 'زَاي',
+    'س': 'سِين',
+    'ش': 'شِين',
+    'ص': 'صَاد',
+    'ض': 'ضَاد',
+    'ط': 'طَاء',
+    'ظ': 'ظَاء',
+    'ع': 'عَيْن',
+    'غ': 'غَيْن',
+    'ف': 'فَاء',
+    'ق': 'قَاف',
+    'ك': 'كَاف',
+    'ل': 'لَام',
+    'م': 'مِيم',
+    'ن': 'نُون',
+    'ه': 'هَاء',
+    'و': 'وَاو',
+    'ي': 'يَاء',
   };
 
   static const List<Color> _colors = <Color>[
@@ -39,14 +88,12 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
     Color(0xFFFACC15),
   ];
 
-  final FlutterTts _tts = FlutterTts();
+  final _pronunciation = LetterPronunciation();
   final List<_PaintStroke> _strokes = <_PaintStroke>[];
   int _letterIndex = 0;
   int _colorIndex = 0;
   double _paintAmount = 0;
   bool _completed = false;
-  bool _voiceDisposed = false;
-  String _voiceLanguage = 'ar-SA';
   Offset? _lastPoint;
 
   String get _letter => _letters[_letterIndex];
@@ -56,58 +103,15 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_prepareVoice());
+    unawaited(_speakLetter(delay: const Duration(milliseconds: 180)));
   }
 
-  Future<void> _prepareVoice() async {
-    try {
-      final dynamic rawLanguages = await _tts.getLanguages;
-      final languages = rawLanguages is List
-          ? rawLanguages.map((value) => value.toString()).toList()
-          : const <String>[];
-      _voiceLanguage = <String>['ar-SA', 'ar', 'ar-EG', 'ar-AE'].firstWhere(
-        (candidate) => languages.any((available) => available.toLowerCase() == candidate.toLowerCase()),
-        orElse: () => 'ar-SA',
+  Future<void> _speakLetter({Duration? delay}) => _pronunciation.speak(
+        letter: _letter,
+        spoken: _letterName,
+        arabic: true,
+        delay: delay ?? Duration.zero,
       );
-      await _tts.setLanguage(_voiceLanguage);
-      await _tts.setSpeechRate(0.48);
-      await _tts.setPitch(1.0);
-      await _tts.awaitSpeakCompletion(true);
-      await Future<void>.delayed(const Duration(milliseconds: 180));
-      await _speakLetter();
-    } catch (error) {
-      debugPrint('تعذر إعداد نطق تلوين الحروف العربية: $error');
-    }
-  }
-
-  double get _voiceVolume {
-    switch (SoundService.instance.levelNotifier.value) {
-      case SoundLevel.high:
-      case SoundLevel.medium:
-        return 1.0;
-      case SoundLevel.low:
-        return 0.72;
-      case SoundLevel.muted:
-        return 0.0;
-    }
-  }
-
-  Future<void> _speakLetter({Duration? delay}) async {
-    if (_voiceDisposed || _voiceVolume == 0) return;
-    if (delay != null) await Future<void>.delayed(delay);
-    if (_voiceDisposed || _voiceVolume == 0) return;
-    if (await LetterVoiceService.playArabic(_letter)) return;
-    try {
-      await _tts.stop();
-      await _tts.setLanguage(_voiceLanguage);
-      await _tts.setSpeechRate(0.48);
-      await _tts.setPitch(1.0);
-      await _tts.setVolume(_voiceVolume);
-      await _tts.speak(_letterName);
-    } catch (error) {
-      debugPrint('تعذر نطق الحرف $_letterName: $error');
-    }
-  }
 
   void _startStroke(Offset point) {
     if (_completed) return;
@@ -183,8 +187,7 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
 
   @override
   void dispose() {
-    _voiceDisposed = true;
-    unawaited(_tts.stop());
+    _pronunciation.dispose();
     super.dispose();
   }
 
@@ -210,7 +213,8 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
             children: <Widget>[
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: <Color>[Color(0xFF0F766E), Color(0xFF06B6D4)],
@@ -257,8 +261,12 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _completed ? 'أحسنت! اكتمل الحرف 🎉' : 'لوّن داخل شكل الحرف بإصبعك',
-                            style: const TextStyle(color: Color(0xFFE6FFFB), fontWeight: FontWeight.w700),
+                            _completed
+                                ? 'أحسنت! اكتمل الحرف 🎉'
+                                : 'لوّن داخل شكل الحرف بإصبعك',
+                            style: const TextStyle(
+                                color: Color(0xFFE6FFFB),
+                                fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 7),
                           ClipRRect(
@@ -267,11 +275,16 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
                               value: _paintAmount.clamp(0.0, 1.0),
                               minHeight: 8,
                               backgroundColor: const Color(0x55FFFFFF),
-                              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFFD65C)),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                  Color(0xFFFFD65C)),
                             ),
                           ),
                           const SizedBox(height: 3),
-                          Text('$percent%', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                          Text('$percent%',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800)),
                         ],
                       ),
                     ),
@@ -284,11 +297,14 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
                   clipBehavior: Clip.antiAlias,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final size = Size(constraints.maxWidth, constraints.maxHeight);
+                      final size =
+                          Size(constraints.maxWidth, constraints.maxHeight);
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onPanStart: (details) => _startStroke(details.localPosition),
-                        onPanUpdate: (details) => _continueStroke(details.localPosition, size),
+                        onPanStart: (details) =>
+                            _startStroke(details.localPosition),
+                        onPanUpdate: (details) =>
+                            _continueStroke(details.localPosition, size),
                         onPanEnd: (_) => _endStroke(),
                         onPanCancel: _endStroke,
                         child: CustomPaint(
@@ -307,10 +323,12 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
               const SizedBox(height: 8),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                   child: Row(
                     children: <Widget>[
-                      const Text('اللون', style: TextStyle(fontWeight: FontWeight.w900)),
+                      const Text('اللون',
+                          style: TextStyle(fontWeight: FontWeight.w900)),
                       const Spacer(),
                       for (var i = 0; i < _colors.length; i++)
                         Padding(
@@ -326,7 +344,9 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
                                 color: _colors[i],
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: _colorIndex == i ? const Color(0xFF0F172A) : Colors.white,
+                                  color: _colorIndex == i
+                                      ? const Color(0xFF0F172A)
+                                      : Colors.white,
                                   width: _colorIndex == i ? 4 : 2,
                                 ),
                               ),
@@ -392,7 +412,8 @@ class _ArabicColoringPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF8FAFC));
+    canvas.drawRect(
+        Offset.zero & size, Paint()..color = const Color(0xFFF8FAFC));
     _drawBackground(canvas, size);
 
     final painter = TextPainter(
@@ -404,7 +425,8 @@ class _ArabicColoringPainter extends CustomPainter {
           height: 1,
           color: const Color(0xFFDDE4EC),
           shadows: const <Shadow>[
-            Shadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 4)),
+            Shadow(
+                color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 4)),
           ],
         ),
       ),
@@ -430,9 +452,11 @@ class _ArabicColoringPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke;
       if (stroke.points.length == 1) {
-        canvas.drawCircle(stroke.points.first, paint.strokeWidth / 2, Paint()..color = stroke.color);
+        canvas.drawCircle(stroke.points.first, paint.strokeWidth / 2,
+            Paint()..color = stroke.color);
       } else {
-        final path = Path()..moveTo(stroke.points.first.dx, stroke.points.first.dy);
+        final path = Path()
+          ..moveTo(stroke.points.first.dx, stroke.points.first.dy);
         for (var i = 1; i < stroke.points.length; i++) {
           path.lineTo(stroke.points[i].dx, stroke.points[i].dy);
         }
@@ -470,7 +494,8 @@ class _ArabicColoringPainter extends CustomPainter {
           foreground: Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = completed ? 4 : 3
-            ..color = completed ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+            ..color =
+                completed ? const Color(0xFF16A34A) : const Color(0xFF64748B),
         ),
       ),
       textDirection: TextDirection.rtl,

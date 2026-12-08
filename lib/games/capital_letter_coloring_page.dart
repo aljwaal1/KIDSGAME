@@ -2,11 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
-import '../services/letter_voice_service.dart';
+import '../services/letter_pronunciation.dart';
 import '../services/sound_service.dart';
 
 class CapitalLetterColoringPage extends StatefulWidget {
@@ -59,9 +58,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
   int colorIndex = 0;
   double progress = 0;
   bool completed = false;
-  final FlutterTts _letterVoice = FlutterTts();
-  bool _voiceDisposed = false;
-  String _voiceLanguage = 'en-US';
+  final _pronunciation = LetterPronunciation();
 
   String get letter => letters[letterIndex];
   Color get selectedColor => colors[colorIndex];
@@ -69,47 +66,8 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_prepareLetterVoice());
-  }
-
-  Future<void> _selectEnglishLanguage() async {
-    for (final candidate in const <String>['en-US', 'en-GB', 'en']) {
-      try {
-        final dynamic available = await _letterVoice.isLanguageAvailable(
-          candidate,
-        );
-        if (available == true ||
-            available == 1 ||
-            available?.toString() == '1') {
-          await _letterVoice.setLanguage(candidate);
-          _voiceLanguage = candidate;
-          return;
-        }
-      } catch (_) {
-        // Some Android TTS engines do not support the availability query.
-      }
-    }
-    try {
-      await _letterVoice.setLanguage('en-US');
-      _voiceLanguage = 'en-US';
-    } catch (_) {
-      await _letterVoice.setLanguage('en-GB');
-      _voiceLanguage = 'en-GB';
-    }
-  }
-
-  Future<void> _prepareLetterVoice() async {
-    try {
-      await _selectEnglishLanguage();
-      await _letterVoice.setSpeechRate(0.46);
-      await _letterVoice.setPitch(1.0);
-      await _letterVoice.setVolume(1.0);
-      await _letterVoice.awaitSpeakCompletion(true);
-      await Future<void>.delayed(const Duration(milliseconds: 240));
-      await _sayLetterValue(letter);
-    } catch (error) {
-      debugPrint('تعذر إعداد نطق الحروف الإنجليزية: $error');
-    }
+    unawaited(
+        _sayLetterValue(letter, delay: const Duration(milliseconds: 240)));
   }
 
   void _handleTrace(Offset point, Size size) {
@@ -172,52 +130,19 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
     );
   }
 
-  double get _voiceVolume {
-    switch (SoundService.instance.levelNotifier.value) {
-      case SoundLevel.high:
-      case SoundLevel.medium:
-        return 1.0;
-      case SoundLevel.low:
-        return 0.72;
-      case SoundLevel.muted:
-        return 0.0;
-    }
-  }
-
   Future<void> _sayLetterValue(
     String value, {
     bool afterCelebration = false,
     Duration? delay,
-  }) async {
-    if (_voiceVolume == 0 || _voiceDisposed) return;
-    if (delay != null) await Future<void>.delayed(delay);
-    if (afterCelebration) {
-      // Give the win sound time to finish so Android audio focus does not cut TTS.
-      await Future<void>.delayed(const Duration(milliseconds: 850));
-    }
-    final volume = _voiceVolume;
-    if (volume == 0 || _voiceDisposed) return;
-    if (await LetterVoiceService.playEnglish(value)) return;
-    try {
-      await _letterVoice.stop();
-      await _letterVoice.setLanguage(_voiceLanguage);
-      await _letterVoice.setSpeechRate(0.46);
-      await _letterVoice.setPitch(1.0);
-      await _letterVoice.setVolume(volume);
-      await _letterVoice.speak(value.toUpperCase());
-    } catch (error) {
-      debugPrint('تعذر نطق الحرف الإنجليزي $value: $error');
-      try {
-        await _selectEnglishLanguage();
-        await _letterVoice.setSpeechRate(0.46);
-        await _letterVoice.setPitch(1.0);
-        await _letterVoice.setVolume(volume);
-        await _letterVoice.speak(value.toUpperCase());
-      } catch (retryError) {
-        debugPrint('فشل إعادة محاولة نطق الحرف الإنجليزي $value: $retryError');
-      }
-    }
-  }
+  }) =>
+      _pronunciation.speak(
+        letter: value,
+        arabic: false,
+        delay: (delay ?? Duration.zero) +
+            (afterCelebration
+                ? const Duration(milliseconds: 850)
+                : Duration.zero),
+      );
 
   void _sayLetter() {
     unawaited(_sayLetterValue(letter));
@@ -225,8 +150,7 @@ class _CapitalLetterColoringPageState extends State<CapitalLetterColoringPage> {
 
   @override
   void dispose() {
-    _voiceDisposed = true;
-    unawaited(_letterVoice.stop());
+    _pronunciation.dispose();
     super.dispose();
   }
 
@@ -545,8 +469,7 @@ class _TracePainter extends CustomPainter {
   ) {
     final total = LetterTraceMath.totalLength(path);
     if (total <= 0) return;
-    final start =
-        LetterTraceMath.pointAt(path, 0) ??
+    final start = LetterTraceMath.pointAt(path, 0) ??
         Offset(size.width * 0.30, size.height * 0.25);
     final arrow = LetterTraceMath.pointAndAngleAt(
       path,

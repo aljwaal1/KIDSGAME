@@ -18,9 +18,11 @@ class SoundService {
     AudioChannel.result: AudioPlayer(playerId: 'result-effects'),
     AudioChannel.voice: AudioPlayer(playerId: 'voice-assets'),
   };
-  final Map<GameSoundEvent, DateTime> _lastPlayed = <GameSoundEvent, DateTime>{};
+  final Map<GameSoundEvent, DateTime> _lastPlayed =
+      <GameSoundEvent, DateTime>{};
 
-  final ValueNotifier<SoundLevel> levelNotifier = ValueNotifier<SoundLevel>(SoundLevel.medium);
+  final ValueNotifier<SoundLevel> levelNotifier =
+      ValueNotifier<SoundLevel>(SoundLevel.medium);
   final ValueNotifier<bool> mutedNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<String?> lastErrorNotifier = ValueNotifier<String?>(null);
   SoundLevel _lastAudibleLevel = SoundLevel.medium;
@@ -38,7 +40,8 @@ class SoundService {
     final prefs = await SharedPreferences.getInstance();
     final savedLevel = _parseLevel(prefs.getString('sound_level'));
     final legacyMuted = prefs.getBool('sound_muted') ?? false;
-    final initialLevel = savedLevel ?? (legacyMuted ? SoundLevel.muted : SoundLevel.medium);
+    final initialLevel =
+        savedLevel ?? (legacyMuted ? SoundLevel.muted : SoundLevel.medium);
     levelNotifier.value = initialLevel;
     mutedNotifier.value = initialLevel == SoundLevel.muted;
     if (initialLevel != SoundLevel.muted) _lastAudibleLevel = initialLevel;
@@ -59,28 +62,42 @@ class SoundService {
     return null;
   }
 
-  Future<bool> playEvent(GameSoundEvent event, {double volumeBoost = 1.0}) async {
+  Future<bool> playEvent(GameSoundEvent event,
+      {double volumeBoost = 1.0}) async {
     if (isMuted) return false;
     final cue = GameAudioCatalog.cueFor(event);
     final now = DateTime.now();
     final previous = _lastPlayed[event];
-    if (previous != null && now.difference(previous) < cue.cooldown) return false;
+    if (previous != null && now.difference(previous) < cue.cooldown)
+      return false;
     _lastPlayed[event] = now;
     return _playAsset(cue.asset, cue.channel, cue.gain * volumeBoost);
   }
 
-  Future<bool> playVoiceAsset(String fileName, {double gain = 1.0}) {
+  Future<bool> playVoiceAsset(String fileName,
+      {double gain = 1.0, bool Function()? canStart}) {
     if (isMuted) return Future<bool>.value(false);
-    return _playAsset(fileName, AudioChannel.voice, gain);
+    return _playAsset(fileName, AudioChannel.voice, gain, canStart: canStart);
   }
 
-  Future<bool> _playAsset(String asset, AudioChannel channel, double gain) async {
+  Future<bool> _playAsset(String asset, AudioChannel channel, double gain,
+      {bool Function()? canStart}) async {
     if (isMuted) return false;
     final player = _players[channel]!;
     try {
       lastErrorNotifier.value = null;
       await player.stop();
-      if (isMuted) return false;
+      if (isMuted || canStart?.call() == false) return false;
+      if (canStart != null) {
+        await player.setPlayerMode(PlayerMode.mediaPlayer);
+        if (isMuted || !canStart()) return false;
+        await player.setVolume((gain * levelFactor).clamp(0.0, 1.0).toDouble());
+        if (isMuted || !canStart()) return false;
+        await player.setSource(AssetSource('sounds/$asset'));
+        if (isMuted || !canStart()) return false;
+        await player.resume();
+        return true;
+      }
       await player.play(
         AssetSource('sounds/$asset'),
         volume: (gain * levelFactor).clamp(0.0, 1.0).toDouble(),
@@ -107,12 +124,15 @@ class SoundService {
     return _playAsset(fileName, channel, .68 * volumeBoost);
   }
 
+  Future<void> stopLetterAudio() => _players[AudioChannel.voice]!.stop();
+
   Future<void> stopVoiceAwareAudio() => Future.wait(<Future<void>>[
         _players[AudioChannel.voice]!.stop(),
         _players[AudioChannel.ui]!.stop(),
       ]);
 
-  Future<void> stopAll() => Future.wait(_players.values.map((player) => player.stop()));
+  Future<void> stopAll() =>
+      Future.wait(_players.values.map((player) => player.stop()));
 
   Future<void> setLevel(SoundLevel level) async {
     if (levelNotifier.value == level) return;
@@ -151,5 +171,6 @@ class SoundService {
     }
   }
 
-  Future<void> dispose() => Future.wait(_players.values.map((player) => player.dispose()));
+  Future<void> dispose() =>
+      Future.wait(_players.values.map((player) => player.dispose()));
 }
