@@ -24,6 +24,7 @@ class SoundService {
   final ValueNotifier<bool> mutedNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<String?> lastErrorNotifier = ValueNotifier<String?>(null);
   SoundLevel _lastAudibleLevel = SoundLevel.medium;
+  Future<void> _saveLevel = Future<void>.value();
 
   bool get isMuted => levelNotifier.value == SoundLevel.muted;
   double get levelFactor => switch (levelNotifier.value) {
@@ -118,12 +119,27 @@ class SoundService {
     if (level != SoundLevel.muted) _lastAudibleLevel = level;
     levelNotifier.value = level;
     mutedNotifier.value = level == SoundLevel.muted;
-    if (level == SoundLevel.muted) await stopAll();
-    final prefs = await SharedPreferences.getInstance();
-    await Future.wait(<Future<bool>>[
-      prefs.setString('sound_level', level.name),
-      prefs.setBool('sound_muted', level == SoundLevel.muted),
-    ]);
+    // Queue preference writes before awaiting plugin stops so a rapid
+    // mute → unmute sequence persists the most recent selection.
+    final previousWrite = _saveLevel;
+    final write = () async {
+      try {
+        await previousWrite;
+      } catch (_) {
+        // A previous save failure must not prevent a new selection.
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await Future.wait(<Future<bool>>[
+        prefs.setString('sound_level', level.name),
+        prefs.setBool('sound_muted', level == SoundLevel.muted),
+      ]);
+    }();
+    _saveLevel = write;
+    if (level == SoundLevel.muted) {
+      await Future.wait([write, stopAll()]);
+    } else {
+      await write;
+    }
   }
 
   Future<void> toggleMute() async {
