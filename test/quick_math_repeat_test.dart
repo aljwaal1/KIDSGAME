@@ -3,7 +3,6 @@ import 'package:kids_games_arena/services/score_service.dart';
 import 'package:kids_games_arena/services/sound_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kids_games_arena/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
