@@ -51,21 +51,30 @@ class SoundLevelButton extends StatelessWidget {
                   children: <Widget>[
                     Icon(soundLevelIcon(option), size: 22),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(soundLevelLabel(option), style: const TextStyle(fontWeight: FontWeight.w700))),
-                    if (option == level) const Icon(Icons.check_rounded, size: 20),
+                    Expanded(
+                        child: Text(soundLevelLabel(option),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700))),
+                    if (option == level)
+                      const Icon(Icons.check_rounded, size: 20),
                   ],
                 ),
               ),
           ],
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: showLabel ? 12 : 10, vertical: 8),
+            padding: EdgeInsets.symmetric(
+                horizontal: showLabel ? 12 : 10, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(soundLevelIcon(level)),
                 if (showLabel) ...<Widget>[
                   const SizedBox(width: 6),
-                  Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Flexible(
+                      child: Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800))),
                 ],
               ],
             ),
@@ -83,34 +92,53 @@ class SoundLevelOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        Expanded(child: child),
-        SafeArea(
-          top: false,
-          child: Material(
-            color: Theme.of(context).colorScheme.surface,
-            elevation: 12,
-            child: SizedBox(
-              height: 52,
-              child: Row(
-                children: <Widget>[
-                  const SizedBox(width: 12),
-                  const Icon(Icons.settings_voice_rounded, size: 19, color: Color(0xFF64748B)),
-                  const SizedBox(width: 7),
-                  const Text('صوت اللعبة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF475569))),
-                  const Spacer(),
-                  DecoratedBox(
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(15)),
-                    child: const SoundLevelButton(showLabel: true),
-                  ),
-                  const SizedBox(width: 12),
-                ],
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      child: Column(
+        children: <Widget>[
+          Expanded(child: child),
+          SafeArea(
+            top: false,
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              elevation: 12,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: Row(
+                  children: <Widget>[
+                    const SizedBox(width: 12),
+                    const Icon(Icons.settings_voice_rounded,
+                        size: 19, color: Color(0xFF64748B)),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'صوت اللعبة',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(15)),
+                        child: const SoundLevelButton(showLabel: true),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
