@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -34,6 +35,8 @@ void main() {
 
   test('fallback queries locales in priority order and speaks the Arabic name',
       () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final locales = <String>[];
     final spoken = <String>[];
     messenger.setMockMethodCallHandler(ttsChannel, (call) async {

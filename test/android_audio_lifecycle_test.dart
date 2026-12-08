@@ -42,7 +42,16 @@ void main() {
     var enteredVolume = false;
     final spoken = <String>[];
     messenger.setMockMethodCallHandler(tts, (call) async {
-      if (call.method == 'isLanguageAvailable') return true;
+      if (call.method == 'getVoices') {
+        return [
+          {
+            'name': 'mock-ar-local',
+            'locale': 'ar-SA',
+            'quality': 'high',
+            'network_required': '0'
+          },
+        ];
+      }
       if (call.method == 'setVolume' && !enteredVolume) {
         enteredVolume = true;
         await unlockVolume.future;
