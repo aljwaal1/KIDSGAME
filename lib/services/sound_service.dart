@@ -74,10 +74,12 @@ class SoundService {
   }
 
   Future<bool> _playAsset(String asset, AudioChannel channel, double gain) async {
+    if (isMuted) return false;
     final player = _players[channel]!;
     try {
       lastErrorNotifier.value = null;
       await player.stop();
+      if (isMuted) return false;
       await player.play(
         AssetSource('sounds/$asset'),
         volume: (gain * levelFactor).clamp(0.0, 1.0).toDouble(),

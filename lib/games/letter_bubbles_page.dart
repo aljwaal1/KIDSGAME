@@ -225,13 +225,13 @@ class _BubbleLettersPageState extends State<BubbleLettersPage> with SingleTicker
                     Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
-                        const Text('اضغط نفس الحرف', style: TextStyle(color: Color(0xFF0E7490), fontWeight: FontWeight.w800, fontFamily: 'Changa')),
+                        const Text('اضغط نفس الحرف', style: TextStyle(color: Color(0xFF0E7490), fontWeight: FontWeight.w800)),
                         const SizedBox(height: 5),
                         Row(
                           children: <Widget>[
                             const Icon(Icons.volume_up_rounded, color: Color(0xFF0891B2), size: 20),
                             const SizedBox(width: 5),
-                            Text(_arabicLetterNames[target] ?? target, style: const TextStyle(color: Color(0xFF0891B2), fontWeight: FontWeight.w900, fontFamily: 'Changa')),
+                            Text(_arabicLetterNames[target] ?? target, style: const TextStyle(color: Color(0xFF0891B2), fontWeight: FontWeight.w900)),
                           ],
                         ),
                       ],

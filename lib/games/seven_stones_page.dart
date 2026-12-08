@@ -49,7 +49,10 @@ class _SevenStonesPageState extends State<SevenStonesPage>
     super.dispose();
   }
 
+  int _roundGeneration = 0;
+
   void _reset() {
+    _roundGeneration++;
     _countdownTimer?.cancel();
     _defenderBall.stop();
     setState(() {
@@ -93,13 +96,14 @@ class _SevenStonesPageState extends State<SevenStonesPage>
   }
 
   Future<void> _throwAtTower(Offset direction) async {
+    final generation = _roundGeneration;
     final start = const Offset(.5, .89);
     final normalized = direction / direction.distance;
     final end = start + normalized * .73;
     SoundService.instance.playEvent(GameSoundEvent.throwWhoosh);
     for (var frame = 1; frame <= 24; frame++) {
       await Future<void>.delayed(const Duration(milliseconds: 18));
-      if (!mounted) return;
+      if (!mounted || generation != _roundGeneration) return;
       final t = Curves.easeOut.transform(frame / 24);
       setState(() => _ball = Offset.lerp(start, end, t)!);
     }
@@ -108,7 +112,7 @@ class _SevenStonesPageState extends State<SevenStonesPage>
       _misses++;
       SoundService.instance.playEvent(GameSoundEvent.softMiss);
       await Future<void>.delayed(const Duration(milliseconds: 600));
-      if (mounted) _reset();
+      if (mounted && generation == _roundGeneration) _reset();
       return;
     }
     HapticFeedback.heavyImpact();
@@ -193,18 +197,33 @@ class _SevenStonesPageState extends State<SevenStonesPage>
     return Scaffold(
       appBar: AppBar(
         title: const Text('سبع حجارة'),
-        actions: <Widget>[IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded))],
+        actions: <Widget>[
+          IconButton(
+            onPressed: _reset,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(12, 7, 12, 12),
         child: Column(
           children: <Widget>[
-            _SevenHeader(title: _title, phase: _phase, rebuilt: _rebuilt, seconds: _seconds, wins: _wins, misses: _misses),
+            _SevenHeader(
+              title: _title,
+              phase: _phase,
+              rebuilt: _rebuilt,
+              seconds: _seconds,
+              wins: _wins,
+              misses: _misses,
+            ),
             const SizedBox(height: 7),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final size = Size(constraints.maxWidth, constraints.maxHeight);
+                  final size = Size(
+                    constraints.maxWidth,
+                    constraints.maxHeight,
+                  );
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onPanStart: _panStart,
@@ -213,7 +232,10 @@ class _SevenStonesPageState extends State<SevenStonesPage>
                     onTapUp: (details) {
                       if (_phase != _SevenPhase.rebuild) return;
                       for (var index = 0; index < _scattered.length; index++) {
-                        final point = Offset(_scattered[index].dx * size.width, _scattered[index].dy * size.height);
+                        final point = Offset(
+                          _scattered[index].dx * size.width,
+                          _scattered[index].dy * size.height,
+                        );
                         if ((point - details.localPosition).distance < 35) {
                           _tapStone(index);
                           return;
@@ -248,7 +270,14 @@ class _SevenStonesPageState extends State<SevenStonesPage>
 }
 
 class _SevenHeader extends StatelessWidget {
-  const _SevenHeader({required this.title, required this.phase, required this.rebuilt, required this.seconds, required this.wins, required this.misses});
+  const _SevenHeader({
+    required this.title,
+    required this.phase,
+    required this.rebuilt,
+    required this.seconds,
+    required this.wins,
+    required this.misses,
+  });
   final String title;
   final _SevenPhase phase;
   final int rebuilt;
@@ -261,21 +290,60 @@ class _SevenHeader extends StatelessWidget {
     return Container(
       height: 94,
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const LinearGradient(colors: <Color>[Color(0xFF78350F), Color(0xFFF97316)])),
-      child: Row(children: <Widget>[
-        const Icon(Icons.layers_rounded, color: Colors.white, size: 39),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-          Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontFamily: 'Changa', fontSize: 16, fontWeight: FontWeight.w900, height: 1.25)),
-          Text(phase == _SevenPhase.rebuild ? 'تم بناء $rebuilt/7  •  الوقت $seconds' : 'الفوز $wins  •  المحاولات الفاشلة $misses', style: const TextStyle(color: Color(0xFFFFF7D6), fontSize: 12, fontWeight: FontWeight.w800)),
-        ])),
-      ]),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFF78350F), Color(0xFFF97316)],
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.layers_rounded, color: Colors.white, size: 39),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    height: 1.25,
+                  ),
+                ),
+                Text(
+                  phase == _SevenPhase.rebuild
+                      ? 'تم بناء $rebuilt/7  •  الوقت $seconds'
+                      : 'الفوز $wins  •  المحاولات الفاشلة $misses',
+                  style: const TextStyle(
+                    color: Color(0xFFFFF7D6),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _SevenPainter extends CustomPainter {
-  const _SevenPainter({required this.phase, required this.ball, required this.aim, required this.scattered, required this.rebuilt, required this.defenderValue});
+  const _SevenPainter({
+    required this.phase,
+    required this.ball,
+    required this.aim,
+    required this.scattered,
+    required this.rebuilt,
+    required this.defenderValue,
+  });
   final _SevenPhase phase;
   final Offset ball;
   final Offset aim;
@@ -283,30 +351,79 @@ class _SevenPainter extends CustomPainter {
   final int rebuilt;
   final double defenderValue;
 
-  Offset _point(Offset p, Size size) => Offset(p.dx * size.width, p.dy * size.height);
+  Offset _point(Offset p, Size size) =>
+      Offset(p.dx * size.width, p.dy * size.height);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final field = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(24));
-    canvas.drawRRect(field, Paint()..shader = const LinearGradient(colors: <Color>[Color(0xFF86EFAC), Color(0xFF22C55E)]).createShader(Offset.zero & size));
-    canvas.drawRRect(field, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF15803D));
-    canvas.drawOval(Rect.fromCenter(center: Offset(size.width * .5, size.height * .29), width: size.width * .40, height: size.height * .11), Paint()..color = const Color(0x33000000));
+    final field = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(24),
+    );
+    canvas.drawRRect(
+      field,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: <Color>[Color(0xFF86EFAC), Color(0xFF22C55E)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawRRect(
+      field,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = const Color(0xFF15803D),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width * .5, size.height * .29),
+        width: size.width * .40,
+        height: size.height * .11,
+      ),
+      Paint()..color = const Color(0x33000000),
+    );
 
     if (phase == _SevenPhase.throwBall) {
       _tower(canvas, size, 7);
       final ballPoint = _point(ball, size);
       _ball(canvas, ballPoint, 22);
       if (aim.distance > 4) {
-        canvas.drawLine(ballPoint, ballPoint + aim, Paint()..color = Colors.white..strokeWidth = 5..strokeCap = StrokeCap.round);
+        canvas.drawLine(
+          ballPoint,
+          ballPoint + aim,
+          Paint()
+            ..color = Colors.white
+            ..strokeWidth = 5
+            ..strokeCap = StrokeCap.round,
+        );
       }
     } else {
       for (var i = 0; i < scattered.length; i++) {
-        _stone(canvas, _point(scattered[i], size), size.width * (.12 - (i % 3) * .008), 18, i);
+        _stone(
+          canvas,
+          _point(scattered[i], size),
+          size.width * (.12 - (i % 3) * .008),
+          18,
+          i,
+        );
       }
       _tower(canvas, size, rebuilt);
-      final movingBall = Offset(size.width * (.08 + defenderValue * .84), size.height * .89);
+      final movingBall = Offset(
+        size.width * (.08 + defenderValue * .84),
+        size.height * .89,
+      );
       _ball(canvas, movingBall, 20);
-      final label = TextPainter(text: const TextSpan(text: 'طابة المدافع', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)), textDirection: TextDirection.rtl)..layout();
+      final label = TextPainter(
+        text: const TextSpan(
+          text: 'طابة المدافع',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        textDirection: TextDirection.rtl,
+      )..layout();
       label.paint(canvas, movingBall + Offset(-label.width / 2, 24));
     }
   }
@@ -320,18 +437,62 @@ class _SevenPainter extends CustomPainter {
     }
   }
 
-  void _stone(Canvas canvas, Offset center, double width, double height, int index) {
+  void _stone(
+    Canvas canvas,
+    Offset center,
+    double width,
+    double height,
+    int index,
+  ) {
     final rect = Rect.fromCenter(center: center, width: width, height: height);
-    final colors = <Color>[const Color(0xFF57534E), const Color(0xFF78716C), const Color(0xFFA8A29E)];
-    canvas.drawRRect(RRect.fromRectAndRadius(rect.translate(2, 3), const Radius.circular(9)), Paint()..color = const Color(0x44000000));
-    canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(9)), Paint()..color = colors[index % colors.length]);
-    canvas.drawLine(rect.topLeft + const Offset(8, 3), rect.topRight - const Offset(8, -3), Paint()..color = Colors.white.withAlpha(80)..strokeWidth = 2);
+    final colors = <Color>[
+      const Color(0xFF57534E),
+      const Color(0xFF78716C),
+      const Color(0xFFA8A29E),
+    ];
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.translate(2, 3), const Radius.circular(9)),
+      Paint()..color = const Color(0x44000000),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(9)),
+      Paint()..color = colors[index % colors.length],
+    );
+    canvas.drawLine(
+      rect.topLeft + const Offset(8, 3),
+      rect.topRight - const Offset(8, -3),
+      Paint()
+        ..color = Colors.white.withAlpha(80)
+        ..strokeWidth = 2,
+    );
   }
 
   void _ball(Canvas canvas, Offset center, double radius) {
-    canvas.drawCircle(center + const Offset(3, 4), radius, Paint()..color = const Color(0x44000000));
-    canvas.drawCircle(center, radius, Paint()..shader = const RadialGradient(center: Alignment(-.35, -.35), colors: <Color>[Colors.white, Color(0xFFEF4444), Color(0xFF991B1B)], stops: <double>[0, .32, 1]).createShader(Rect.fromCircle(center: center, radius: radius)));
-    canvas.drawArc(Rect.fromCircle(center: center, radius: radius * .72), 0, math.pi, false, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 2);
+    canvas.drawCircle(
+      center + const Offset(3, 4),
+      radius,
+      Paint()..color = const Color(0x44000000),
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-.35, -.35),
+          colors: <Color>[Colors.white, Color(0xFFEF4444), Color(0xFF991B1B)],
+          stops: <double>[0, .32, 1],
+        ).createShader(Rect.fromCircle(center: center, radius: radius)),
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius * .72),
+      0,
+      math.pi,
+      false,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
   }
 
   @override
@@ -349,14 +510,40 @@ class _SevenInstructions extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-      decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFF59E0B))),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFF59E0B)),
+      ),
       child: finished
-          ? FilledButton.icon(onPressed: onRestart, icon: const Icon(Icons.replay_rounded), label: const Text('جولة جديدة'))
-          : Row(children: <Widget>[
-              Icon(phase == _SevenPhase.throwBall ? Icons.sports_baseball_rounded : Icons.touch_app_rounded, color: const Color(0xFFEA580C)),
-              const SizedBox(width: 7),
-              Expanded(child: Text(phase == _SevenPhase.throwBall ? 'اسحب الطابة من الأسفل نحو برج الحجارة السبع.' : 'اضغط الحجارة المتناثرة واحدةً واحدةً لإعادة بناء البرج قبل انتهاء الوقت.', style: const TextStyle(color: Color(0xFF7C2D12), fontSize: 11, fontWeight: FontWeight.w900))),
-            ]),
+          ? FilledButton.icon(
+              onPressed: onRestart,
+              icon: const Icon(Icons.replay_rounded),
+              label: const Text('جولة جديدة'),
+            )
+          : Row(
+              children: <Widget>[
+                Icon(
+                  phase == _SevenPhase.throwBall
+                      ? Icons.sports_baseball_rounded
+                      : Icons.touch_app_rounded,
+                  color: const Color(0xFFEA580C),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    phase == _SevenPhase.throwBall
+                        ? 'اسحب الطابة من الأسفل نحو برج الحجارة السبع.'
+                        : 'اضغط الحجارة المتناثرة واحدةً واحدةً لإعادة بناء البرج قبل انتهاء الوقت.',
+                    style: const TextStyle(
+                      color: Color(0xFF7C2D12),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

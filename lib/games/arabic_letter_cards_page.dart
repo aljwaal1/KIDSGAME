@@ -40,7 +40,6 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
   final FlutterTts _tts = FlutterTts();
   int _index = 0;
   String _voiceLanguage = 'ar-SA';
-  double _dragStartX = 0;
   bool _disposed = false;
 
   String get _letter => _letters[_index];
@@ -128,7 +127,7 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
                   const Icon(Icons.auto_awesome_rounded, color: Color(0xFFF59E0B)),
                   const SizedBox(width: 7),
                   const Expanded(
-                    child: Text('تعلّم الحروف باللمس والصوت', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, fontFamily: 'Changa')),
+                    child: Text('تعلّم الحروف باللمس والصوت', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -141,7 +140,6 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
               Expanded(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onHorizontalDragStart: (details) => _dragStartX = details.localPosition.dx,
                   onHorizontalDragEnd: (details) {
                     final velocity = details.primaryVelocity ?? 0;
                     if (velocity.abs() < 180) return;
@@ -169,12 +167,12 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                Text(_letter, style: const TextStyle(color: Colors.white, fontSize: 185, height: .88, fontWeight: FontWeight.w900, fontFamily: 'Cairo')),
+                                Text(_letter, style: const TextStyle(color: Colors.white, fontSize: 185, height: .88, fontWeight: FontWeight.w900)),
                                 const SizedBox(height: 18),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 9),
                                   decoration: BoxDecoration(color: Colors.white.withAlpha(45), borderRadius: BorderRadius.circular(999), border: Border.all(color: Colors.white.withAlpha(90))),
-                                  child: Text(_name, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, fontFamily: 'Changa')),
+                                  child: Text(_name, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
                                 ),
                               ],
                             ),
@@ -192,7 +190,7 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
                 child: FilledButton.icon(
                   onPressed: () => unawaited(_speak()),
                   icon: const Icon(Icons.volume_up_rounded, size: 34),
-                  label: Text('استمع إلى $_name', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, fontFamily: 'Changa')),
+                  label: Text('استمع إلى $_name', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
                 ),
               ),
               const SizedBox(height: 10),

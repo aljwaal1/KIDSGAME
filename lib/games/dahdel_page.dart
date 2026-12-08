@@ -265,7 +265,7 @@ class _DahdelHeader extends StatelessWidget {
         Icon(Icons.circle, color: colors[player], size: 34),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-          Text(message, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontFamily: 'Changa', fontSize: 15, fontWeight: FontWeight.w900, height: 1.3)),
+          Text(message, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, height: 1.3)),
           Text('الأحمر ${scores[0]}  •  الأزرق ${scores[1]}  •  الرميات $throws', style: const TextStyle(color: Color(0xFFCCFBF1), fontSize: 12, fontWeight: FontWeight.w800)),
         ])),
       ]),

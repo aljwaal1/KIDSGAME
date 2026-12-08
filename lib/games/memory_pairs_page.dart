@@ -205,7 +205,7 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
                 Expanded(
                   child: Text(
                     'تذكّر الصور المتشابهة  •  $_levelName ${cards.length}\nالحركات: $moves',
-                    style: const TextStyle(color: Colors.white, fontFamily: 'Changa', fontSize: 15, fontWeight: FontWeight.w900, height: 1.35),
+                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, height: 1.35),
                   ),
                 ),
               ]),

@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
@@ -24,7 +25,12 @@ class _OddOneOutPageState extends State<OddOneOutPage> {
       _OddItem('تفاح', Icons.apple_rounded, Color(0xFFEF4444), 'فاكهة'),
       _OddItem('برتقال', Icons.circle_rounded, Color(0xFFF97316), 'فاكهة'),
       _OddItem('موز', Icons.eco_rounded, Color(0xFFFACC15), 'فاكهة'),
-      _OddItem('سيارة', Icons.directions_car_rounded, Color(0xFF3B82F6), 'مركبة'),
+      _OddItem(
+        'سيارة',
+        Icons.directions_car_rounded,
+        Color(0xFF3B82F6),
+        'مركبة',
+      ),
     ],
     <_OddItem>[
       _OddItem('قطة', Icons.pets_rounded, Color(0xFFF59E0B), 'حيوان'),
@@ -51,25 +57,38 @@ class _OddOneOutPageState extends State<OddOneOutPage> {
     source.shuffle(_random);
     setState(() {
       items = source;
-      correctIndex = items.indexWhere((_OddItem item) => item.label == 'سيارة' || item.label == 'قلم' || item.label == 'مربع');
+      correctIndex = items.indexWhere(
+        (_OddItem item) =>
+            item.label == 'سيارة' ||
+            item.label == 'قلم' ||
+            item.label == 'مربع',
+      );
     });
   }
 
+  bool _answerPending = false;
+
   Future<void> _answer(int index) async {
-    if (index == correctIndex) {
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
-      await ScoreService.instance.addStars(2);
-      if (!mounted) return;
-      setState(() {
-        score++;
-        level++;
-      });
-      _show('رائع! وجدت المختلف ⭐');
-      Future<void>.delayed(const Duration(milliseconds: 450), _newRound);
-    } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
-      if (!mounted) return;
-      _show('حاول مرة أخرى، ركّز في المجموعة');
+    if (_answerPending) return;
+    _answerPending = true;
+    try {
+      if (index == correctIndex) {
+        await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
+        await ScoreService.instance.addStars(2);
+        if (!mounted) return;
+        setState(() {
+          score++;
+          level++;
+        });
+        _show('رائع! وجدت المختلف ⭐');
+        Future<void>.delayed(const Duration(milliseconds: 450), _newRound);
+      } else {
+        await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+        if (!mounted) return;
+        _show('حاول مرة أخرى، ركّز في المجموعة');
+      }
+    } finally {
+      _answerPending = false;
     }
   }
 
@@ -85,16 +104,28 @@ class _OddOneOutPageState extends State<OddOneOutPage> {
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
         child: Column(
           children: <Widget>[
-            _TopCard(title: 'أي صورة لا تشبه الباقي؟', subtitle: 'النقاط: $score  •  المستوى: $level', icon: Icons.visibility_rounded, color: const Color(0xFF14B8A6)),
+            _TopCard(
+              title: 'أي صورة لا تشبه الباقي؟',
+              subtitle: 'النقاط: $score  •  المستوى: $level',
+              icon: Icons.visibility_rounded,
+              color: const Color(0xFF14B8A6),
+            ),
             const SizedBox(height: 10),
             Expanded(
               child: GridView.builder(
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: items.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                ),
                 itemBuilder: (BuildContext context, int index) {
                   final item = items[index];
-                  return _PictureButton(item: item, onTap: () => _answer(index));
+                  return _PictureButton(
+                    item: item,
+                    onTap: () => _answer(index),
+                  );
                 },
               ),
             ),
@@ -128,7 +159,11 @@ class _PictureButton extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(colors: <Color>[item.color.withAlpha(45), Colors.white], begin: Alignment.topRight, end: Alignment.bottomLeft),
+            gradient: LinearGradient(
+              colors: <Color>[item.color.withAlpha(45), Colors.white],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -136,11 +171,21 @@ class _PictureButton extends StatelessWidget {
               Container(
                 width: 62,
                 height: 62,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: item.color.withAlpha(35), border: Border.all(color: item.color.withAlpha(90), width: 2)),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: item.color.withAlpha(35),
+                  border: Border.all(color: item.color.withAlpha(90), width: 2),
+                ),
                 child: Icon(item.icon, color: item.color, size: 36),
               ),
               const SizedBox(height: 8),
-              Text(item.label, style: const TextStyle(fontFamily: 'Changa', fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(
+                item.label,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ],
           ),
         ),
@@ -150,7 +195,12 @@ class _PictureButton extends StatelessWidget {
 }
 
 class _TopCard extends StatelessWidget {
-  const _TopCard({required this.title, required this.subtitle, required this.icon, required this.color});
+  const _TopCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+  });
   final String title;
   final String subtitle;
   final IconData icon;
@@ -161,16 +211,39 @@ class _TopCard extends StatelessWidget {
     return Container(
       height: 92,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: LinearGradient(colors: <Color>[color, color.withAlpha(190)])),
-      child: Row(children: <Widget>[
-        Icon(icon, color: Colors.white, size: 38),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontFamily: 'Changa', fontSize: 19, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(color: Color(0xFFFFF7D6))),
-        ])),
-      ]),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(colors: <Color>[color, color.withAlpha(190)]),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, color: Colors.white, size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: Color(0xFFFFF7D6)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

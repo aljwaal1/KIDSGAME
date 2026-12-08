@@ -109,7 +109,7 @@ class _RingHeader extends StatelessWidget {
         const Icon(Icons.diamond_rounded, color: Colors.white, size: 42),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-          Text(message, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontFamily: 'Changa', fontSize: 20, fontWeight: FontWeight.w900)),
+          Text(message, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
           Text('النقاط: $score  •  المحاولات: $tries', style: const TextStyle(color: Color(0xFFFFF7D6), fontWeight: FontWeight.w700)),
         ])),

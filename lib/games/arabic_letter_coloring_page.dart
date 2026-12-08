@@ -238,7 +238,6 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
                             color: Color(0xFF0F766E),
                             fontSize: 42,
                             fontWeight: FontWeight.w900,
-                            fontFamily: 'Cairo',
                           ),
                         ),
                       ),
@@ -254,7 +253,6 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
                               color: Colors.white,
                               fontSize: 20,
                               fontWeight: FontWeight.w900,
-                              fontFamily: 'Changa',
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -312,7 +310,7 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                   child: Row(
                     children: <Widget>[
-                      const Text('اللون', style: TextStyle(fontWeight: FontWeight.w900, fontFamily: 'Changa')),
+                      const Text('اللون', style: TextStyle(fontWeight: FontWeight.w900)),
                       const Spacer(),
                       for (var i = 0; i < _colors.length; i++)
                         Padding(
@@ -403,7 +401,6 @@ class _ArabicColoringPainter extends CustomPainter {
         style: TextStyle(
           fontSize: size.shortestSide * 0.72,
           fontWeight: FontWeight.w900,
-          fontFamily: 'Cairo',
           height: 1,
           color: const Color(0xFFDDE4EC),
           shadows: const <Shadow>[
@@ -449,7 +446,6 @@ class _ArabicColoringPainter extends CustomPainter {
         style: TextStyle(
           fontSize: size.shortestSide * 0.72,
           fontWeight: FontWeight.w900,
-          fontFamily: 'Cairo',
           height: 1,
           color: Colors.white,
         ),
@@ -470,7 +466,6 @@ class _ArabicColoringPainter extends CustomPainter {
         style: TextStyle(
           fontSize: size.shortestSide * 0.72,
           fontWeight: FontWeight.w900,
-          fontFamily: 'Cairo',
           height: 1,
           foreground: Paint()
             ..style = PaintingStyle.stroke
