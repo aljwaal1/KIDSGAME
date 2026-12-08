@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import 'arabic_letter_catalog.dart';
 import 'letter_voice_service.dart';
 import 'sound_service.dart';
 
@@ -65,7 +66,8 @@ class LetterPronunciation {
       if (!current()) return;
       await tts.setVolume(_sound.levelFactor);
       if (!current()) return;
-      await tts.speak(spoken ?? letter);
+      await tts.speak(
+          spoken ?? (arabic ? ArabicLetterCatalog.nameOf(letter) : letter));
     } catch (error) {
       if (current()) debugPrint('Letter pronunciation failed: $error');
     }

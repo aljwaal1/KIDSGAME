@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
+import '../services/arabic_letter_catalog.dart';
 import '../services/letter_pronunciation.dart';
 import '../services/sound_service.dart';
 
@@ -17,67 +18,7 @@ class ArabicLetterColoringPage extends StatefulWidget {
 }
 
 class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
-  static const List<String> _letters = <String>[
-    'أ',
-    'ب',
-    'ت',
-    'ث',
-    'ج',
-    'ح',
-    'خ',
-    'د',
-    'ذ',
-    'ر',
-    'ز',
-    'س',
-    'ش',
-    'ص',
-    'ض',
-    'ط',
-    'ظ',
-    'ع',
-    'غ',
-    'ف',
-    'ق',
-    'ك',
-    'ل',
-    'م',
-    'ن',
-    'ه',
-    'و',
-    'ي',
-  ];
-
-  static const Map<String, String> _letterNames = <String, String>{
-    'أ': 'أَلِف',
-    'ب': 'بَاء',
-    'ت': 'تَاء',
-    'ث': 'ثَاء',
-    'ج': 'جِيم',
-    'ح': 'حَاء',
-    'خ': 'خَاء',
-    'د': 'دَال',
-    'ذ': 'ذَال',
-    'ر': 'رَاء',
-    'ز': 'زَاي',
-    'س': 'سِين',
-    'ش': 'شِين',
-    'ص': 'صَاد',
-    'ض': 'ضَاد',
-    'ط': 'طَاء',
-    'ظ': 'ظَاء',
-    'ع': 'عَيْن',
-    'غ': 'غَيْن',
-    'ف': 'فَاء',
-    'ق': 'قَاف',
-    'ك': 'كَاف',
-    'ل': 'لَام',
-    'م': 'مِيم',
-    'ن': 'نُون',
-    'ه': 'هَاء',
-    'و': 'وَاو',
-    'ي': 'يَاء',
-  };
+  static final _letters = ArabicLetterCatalog.glyphs;
 
   static const List<Color> _colors = <Color>[
     Color(0xFFEC4899),
@@ -97,7 +38,7 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
   Offset? _lastPoint;
 
   String get _letter => _letters[_letterIndex];
-  String get _letterName => _letterNames[_letter] ?? _letter;
+  String get _letterName => ArabicLetterCatalog.nameOf(_letter);
   Color get _selectedColor => _colors[_colorIndex];
 
   @override
@@ -108,7 +49,6 @@ class _ArabicLetterColoringPageState extends State<ArabicLetterColoringPage> {
 
   Future<void> _speakLetter({Duration? delay}) => _pronunciation.speak(
         letter: _letter,
-        spoken: _letterName,
         arabic: true,
         delay: delay ?? Duration.zero,
       );

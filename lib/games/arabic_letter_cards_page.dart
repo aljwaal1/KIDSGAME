@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/game_audio_event.dart';
+import '../services/arabic_letter_catalog.dart';
 import '../services/letter_pronunciation.dart';
 import '../services/sound_service.dart';
 
@@ -14,67 +15,7 @@ class ArabicLetterCardsPage extends StatefulWidget {
 }
 
 class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
-  static const List<String> _letters = <String>[
-    'أ',
-    'ب',
-    'ت',
-    'ث',
-    'ج',
-    'ح',
-    'خ',
-    'د',
-    'ذ',
-    'ر',
-    'ز',
-    'س',
-    'ش',
-    'ص',
-    'ض',
-    'ط',
-    'ظ',
-    'ع',
-    'غ',
-    'ف',
-    'ق',
-    'ك',
-    'ل',
-    'م',
-    'ن',
-    'ه',
-    'و',
-    'ي',
-  ];
-
-  static const Map<String, String> _names = <String, String>{
-    'أ': 'أَلِف',
-    'ب': 'بَاء',
-    'ت': 'تَاء',
-    'ث': 'ثَاء',
-    'ج': 'جِيم',
-    'ح': 'حَاء',
-    'خ': 'خَاء',
-    'د': 'دَال',
-    'ذ': 'ذَال',
-    'ر': 'رَاء',
-    'ز': 'زَاي',
-    'س': 'سِين',
-    'ش': 'شِين',
-    'ص': 'صَاد',
-    'ض': 'ضَاد',
-    'ط': 'طَاء',
-    'ظ': 'ظَاء',
-    'ع': 'عَيْن',
-    'غ': 'غَيْن',
-    'ف': 'فَاء',
-    'ق': 'قَاف',
-    'ك': 'كَاف',
-    'ل': 'لَام',
-    'م': 'مِيم',
-    'ن': 'نُون',
-    'ه': 'هَاء',
-    'و': 'وَاو',
-    'ي': 'يَاء',
-  };
+  static final _letters = ArabicLetterCatalog.glyphs;
 
   static const List<List<Color>> _gradients = <List<Color>>[
     <Color>[Color(0xFF5B21B6), Color(0xFF9D174D)],
@@ -89,7 +30,7 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
   int _index = 0;
 
   String get _letter => _letters[_index];
-  String get _name => _names[_letter] ?? _letter;
+  String get _name => ArabicLetterCatalog.nameOf(_letter);
 
   @override
   void initState() {
@@ -97,8 +38,8 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
     unawaited(_speak(delay: const Duration(milliseconds: 180)));
   }
 
-  Future<void> _speak({Duration delay = Duration.zero}) => _pronunciation.speak(
-      letter: _letter, spoken: _name, arabic: true, delay: delay);
+  Future<void> _speak({Duration delay = Duration.zero}) =>
+      _pronunciation.speak(letter: _letter, arabic: true, delay: delay);
 
   void _go(int delta) {
     setState(

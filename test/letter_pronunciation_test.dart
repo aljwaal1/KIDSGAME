@@ -47,7 +47,7 @@ void main() {
     });
     final voice =
         LetterPronunciation(recorded: (letter, arabic, current) async => false);
-    await voice.speak(letter: 'ب', spoken: 'بَاء', arabic: true);
+    await voice.speak(letter: 'ب', arabic: true);
     expect(locales, ['ar-SA', 'ar', 'ar-EG']);
     expect(spoken, ['بَاء']);
     voice.dispose();

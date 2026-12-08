@@ -6,103 +6,13 @@ import 'package:flutter/services.dart';
 
 import '../services/score_service.dart';
 import '../services/game_audio_event.dart';
+import '../services/arabic_letter_catalog.dart';
 import '../services/letter_pronunciation.dart';
 import '../services/sound_service.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/game_header.dart';
 
-const List<String> _arabicLetters = <String>[
-  'أ',
-  'ب',
-  'ت',
-  'ث',
-  'ج',
-  'ح',
-  'خ',
-  'د',
-  'ذ',
-  'ر',
-  'ز',
-  'س',
-  'ش',
-  'ص',
-  'ض',
-  'ط',
-  'ظ',
-  'ع',
-  'غ',
-  'ف',
-  'ق',
-  'ك',
-  'ل',
-  'م',
-  'ن',
-  'ه',
-  'و',
-  'ي'
-];
-
-const Map<String, String> _arabicLetterNames = <String, String>{
-  'أ': 'ألف',
-  'ب': 'باء',
-  'ت': 'تاء',
-  'ث': 'ثاء',
-  'ج': 'جيم',
-  'ح': 'حاء',
-  'خ': 'خاء',
-  'د': 'دال',
-  'ذ': 'ذال',
-  'ر': 'راء',
-  'ز': 'زاي',
-  'س': 'سين',
-  'ش': 'شين',
-  'ص': 'صاد',
-  'ض': 'ضاد',
-  'ط': 'طاء',
-  'ظ': 'ظاء',
-  'ع': 'عين',
-  'غ': 'غين',
-  'ف': 'فاء',
-  'ق': 'قاف',
-  'ك': 'كاف',
-  'ل': 'لام',
-  'م': 'ميم',
-  'ن': 'نون',
-  'ه': 'هاء',
-  'و': 'واو',
-  'ي': 'ياء',
-};
-
-const Map<String, String> _arabicSpokenLetterNames = <String, String>{
-  'أ': 'أَلِف',
-  'ب': 'بَاء',
-  'ت': 'تَاء',
-  'ث': 'ثَاء',
-  'ج': 'جِيم',
-  'ح': 'حَاء',
-  'خ': 'خَاء',
-  'د': 'دَال',
-  'ذ': 'ذَال',
-  'ر': 'رَاء',
-  'ز': 'زَاي',
-  'س': 'سِين',
-  'ش': 'شِين',
-  'ص': 'صَاد',
-  'ض': 'ضَاد',
-  'ط': 'طَاء',
-  'ظ': 'ظَاء',
-  'ع': 'عَيْن',
-  'غ': 'غَيْن',
-  'ف': 'فَاء',
-  'ق': 'قَاف',
-  'ك': 'كَاف',
-  'ل': 'لَام',
-  'م': 'مِيم',
-  'ن': 'نُون',
-  'ه': 'هَاء',
-  'و': 'وَاو',
-  'ي': 'يَاء',
-};
+final _arabicLetters = ArabicLetterCatalog.glyphs;
 
 class BubbleLettersPage extends StatefulWidget {
   const BubbleLettersPage({super.key});
@@ -150,9 +60,6 @@ class _BubbleLettersPageState extends State<BubbleLettersPage>
   Future<void> _speakLetter(String value, {Duration delay = Duration.zero}) =>
       _pronunciation.speak(
         letter: value,
-        spoken: _arabicSpokenLetterNames[value] ??
-            _arabicLetterNames[value] ??
-            value,
         arabic: true,
         delay: delay,
       );
@@ -263,7 +170,7 @@ class _BubbleLettersPageState extends State<BubbleLettersPage>
                                 const Icon(Icons.volume_up_rounded,
                                     color: Color(0xFF0891B2), size: 20),
                                 const SizedBox(width: 5),
-                                Text(_arabicLetterNames[target] ?? target,
+                                Text(ArabicLetterCatalog.nameOf(target),
                                     style: const TextStyle(
                                         color: Color(0xFF0891B2),
                                         fontWeight: FontWeight.w900)),

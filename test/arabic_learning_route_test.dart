@@ -54,6 +54,11 @@ void main() {
     await tester.fling(first, const Offset(134, 0), 850);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('ب')), findsOneWidget);
+    expect(find.text('2 من 28'), findsOneWidget);
+    final material =
+        MaterialLocalizations.of(tester.element(find.text('2 من 28')));
+    expect(material.formatDecimal(123), '123');
+    expect(find.textContaining(RegExp(r'[٠-٩۰-۹]')), findsNothing);
     await tester.tap(find.text('التالي'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('ت')), findsOneWidget);
