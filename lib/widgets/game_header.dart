@@ -31,7 +31,6 @@ class GameHeader extends StatelessWidget {
                       color: color,
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      fontFamily: 'Changa',
                     ),
                   ),
                   const SizedBox(height: 6),

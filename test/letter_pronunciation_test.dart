@@ -1,0 +1,128 @@
+import 'package:flutter/foundation.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kids_games_arena/games/english_letter_cards_page.dart';
+import 'package:kids_games_arena/services/letter_pronunciation.dart';
+import 'package:kids_games_arena/services/sound_service.dart';
+
+void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger = binding.defaultBinaryMessenger;
+  const ttsChannel = MethodChannel('flutter_tts');
+
+  setUp(() {
+    for (final channel in [
+      'xyz.luan/audioplayers.global',
+      'xyz.luan/audioplayers',
+      'xyz.luan/audioplayers.global/events',
+      for (final id in [
+        'ui-effects',
+        'action-effects',
+        'impact-effects',
+        'result-effects',
+        'voice-assets',
+      ])
+        'xyz.luan/audioplayers/events/$id',
+    ]) {
+      messenger.setMockMethodCallHandler(
+          MethodChannel(channel), (_) async => null);
+    }
+    SoundService.instance.levelNotifier.value = SoundLevel.medium;
+  });
+
+  test('fallback queries locales in priority order and speaks the Arabic name',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final locales = <String>[];
+    final spoken = <String>[];
+    messenger.setMockMethodCallHandler(ttsChannel, (call) async {
+      if (call.method == 'isLanguageAvailable') {
+        final locale = call.arguments as String;
+        locales.add(locale);
+        return locale == 'ar-EG';
+      }
+      if (call.method == 'speak') spoken.add(call.arguments as String);
+      return 1;
+    });
+    final voice =
+        LetterPronunciation(recorded: (letter, arabic, current) async => false);
+    await voice.speak(letter: 'ب', arabic: true);
+    expect(locales, ['ar-SA', 'ar', 'ar-EG']);
+    expect(spoken, ['بَاء']);
+    voice.dispose();
+  });
+
+  test('disposing while native volume setup waits never starts speaking',
+      () async {
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    final spoken = <String>[];
+    messenger.setMockMethodCallHandler(ttsChannel, (call) async {
+      if (call.method == 'isLanguageAvailable') return true;
+      if (call.method == 'setVolume') {
+        entered.complete();
+        await release.future;
+      }
+      if (call.method == 'speak') spoken.add(call.arguments as String);
+      return 1;
+    });
+    final voice =
+        LetterPronunciation(recorded: (letter, arabic, current) async => false);
+    final playback = voice.speak(letter: 'A', arabic: false);
+    await entered.future;
+    voice.dispose();
+    release.complete();
+    await playback;
+    expect(spoken, isEmpty);
+  });
+
+  test('delayed old requests cannot replace new letters or survive mute',
+      () async {
+    final files = <String>[];
+    final voice =
+        LetterPronunciation(recorded: (letter, arabic, current) async {
+      if (current()) files.add(letter);
+      return true;
+    });
+    final old = voice.speak(
+        letter: 'A', arabic: false, delay: const Duration(milliseconds: 40));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await voice.speak(letter: 'B', arabic: false);
+    await old;
+    expect(files, ['B']);
+    final mute = voice.speak(
+        letter: 'C', arabic: false, delay: const Duration(milliseconds: 40));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    SoundService.instance.levelNotifier.value = SoundLevel.muted;
+    await mute;
+    expect(files, ['B']);
+    voice.dispose();
+  });
+
+  testWidgets('English cards keep two stacked letters in LTR at small size',
+      (tester) async {
+    SoundService.instance.levelNotifier.value = SoundLevel.muted;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(const MaterialApp(home: EnglishLetterCardsPage()));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.text('A')).dy,
+        lessThan(tester.getCenter(find.text('a')).dy));
+    expect(
+        Directionality.of(tester.element(find.text('A'))), TextDirection.ltr);
+    expect(find.text('Say A'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Say B'), findsOneWidget);
+    expect(tester.getCenter(find.text('B')).dy,
+        lessThan(tester.getCenter(find.text('b')).dy));
+  });
+}

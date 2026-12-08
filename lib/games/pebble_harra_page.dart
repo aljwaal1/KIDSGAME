@@ -288,7 +288,7 @@ class _HarraHeader extends StatelessWidget {
         CircleAvatar(radius: 24, backgroundColor: Colors.white, child: Icon(Icons.circle, color: color, size: 30)),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-          Text('دور $playerName', style: const TextStyle(color: Colors.white, fontFamily: 'Changa', fontWeight: FontWeight.w900, fontSize: 20)),
+          Text('دور $playerName', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
           Text(message, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFF7D6), fontWeight: FontWeight.w700, fontSize: 12)),
           Text('المجموع: اللاعب 1  ${scores[0]}  •  اللاعب 2  ${scores[1]}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
         ])),
@@ -323,7 +323,7 @@ class _HarraInstructions extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
       child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-        const Text('كيف تلعب الجور والجلول؟', style: TextStyle(fontFamily: 'Changa', fontSize: 22, fontWeight: FontWeight.w900)),
+        const Text('كيف تلعب الجور والجلول؟', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 12),
         const _Instruction(number: '1', title: '14 جورة و98 جلّاً', text: 'لكل لاعب صف من 7 جور، وتبدأ كل جورة وفيها 7 جلول.'),
         const _Instruction(number: '2', title: 'اختر جورة من صفك', text: 'تُرفع كل الجلول منها وتوزّع واحدةً واحدة عكس عقارب الساعة.'),
