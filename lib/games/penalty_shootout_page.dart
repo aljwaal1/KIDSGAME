@@ -284,7 +284,6 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
                                     color: Colors.white,
                                     fontSize: 28,
                                     fontWeight: FontWeight.w900,
-                                    fontFamily: 'Changa',
                                   ),
                                 ),
                               ),
@@ -318,7 +317,6 @@ class _PenaltyShootoutPageState extends State<PenaltyShootoutPage>
               color: Colors.white,
               fontSize: 22,
               fontWeight: FontWeight.w900,
-              fontFamily: 'Changa',
             ),
           ),
           const Text(

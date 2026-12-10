@@ -227,7 +227,7 @@ class _SnakesAndLaddersPageState extends State<SnakesAndLaddersPage> {
                       children: <Widget>[
                         Text(
                           diceSpinning ? 'النرد يتدحرج…' : rolling ? 'النتيجة: $dice' : 'اضغط لرمي النرد',
-                          style: TextStyle(color: colors[player], fontSize: 17, fontWeight: FontWeight.w900, fontFamily: 'Changa'),
+                          style: TextStyle(color: colors[player], fontSize: 17, fontWeight: FontWeight.w900),
                         ),
                         Text(
                           diceSpinning ? 'انتظر حتى يتوقف' : rolling ? 'ستتحرك القطعة بعد لحظة' : 'دور اللاعب ${player + 1}',

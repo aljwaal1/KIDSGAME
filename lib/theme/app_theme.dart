@@ -6,7 +6,6 @@ ThemeData buildAppTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-    fontFamily: 'Changa',
     cardTheme: CardThemeData(
       elevation: 0,
       color: Colors.white,
