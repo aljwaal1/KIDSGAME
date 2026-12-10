@@ -25,6 +25,7 @@ class LetterPronunciation {
   static Future<void> _pendingStop = Future<void>.value();
   static Future<void> _nativeVoiceQueue = Future<void>.value();
   static bool _configuringNativeVoice = false;
+  static bool _nativeSetupTimedOut = false;
   static const _nativeConfigLimit = Duration(milliseconds: 650);
   static const _arabicLocales = ['ar-SA', 'ar', 'ar-EG', 'ar-AE'];
   static const _englishLocales = ['en-US', 'en-GB', 'en'];
@@ -62,7 +63,7 @@ class LetterPronunciation {
           !kIsWeb &&
           defaultTargetPlatform == TargetPlatform.android) {
         final tts = _tts ??= FlutterTts();
-        final voices = _configuringNativeVoice
+        final voices = _nativeSetupTimedOut
             ? const <AndroidArabicVoice>[]
             : await _embeddedArabicVoices(tts);
         if (!current()) return;
@@ -163,8 +164,14 @@ class LetterPronunciation {
     }
     _configuringNativeVoice = true;
     return Future<dynamic>.sync(command)
-        .whenComplete(() => _configuringNativeVoice = false)
-        .timeout(_nativeConfigLimit);
+        .whenComplete(() {
+          _configuringNativeVoice = false;
+          _nativeSetupTimedOut = false;
+        })
+        .timeout(_nativeConfigLimit, onTimeout: () {
+          _nativeSetupTimedOut = true;
+          throw TimeoutException('Native voice setup', _nativeConfigLimit);
+        });
   }
 
   Future<bool> _speakConfigured(
