@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kids_games_arena/games/arabic_letter_cards_page.dart';
 import 'package:kids_games_arena/games/english_letter_cards_page.dart';
 import 'package:kids_games_arena/services/letter_pronunciation.dart';
 import 'package:kids_games_arena/services/sound_service.dart';
@@ -101,6 +102,109 @@ void main() {
     await mute;
     expect(files, ['B']);
     voice.dispose();
+  });
+
+  testWidgets(
+      'stalled Android voice setup falls back without blocking subsequent letters',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final nativeVoice = Completer<int>();
+    final commands = <String>[];
+    final recordings = <String>[];
+    messenger.setMockMethodCallHandler(ttsChannel, (call) async {
+      if (call.method == 'getVoices') {
+        return [
+          {
+            'name': 'mock-ar-local',
+            'locale': 'ar-SA',
+            'quality': 'high',
+            'network_required': '0',
+          },
+        ];
+      }
+      if (call.method == 'setVoice') {
+        commands.add('setVoice');
+        return nativeVoice.future;
+      }
+      if (call.method == 'speak') commands.add(call.arguments as String);
+      return 1;
+    });
+    final voice = LetterPronunciation(
+      recorded: (letter, arabic, current) async {
+        if (arabic && current()) recordings.add(letter);
+        return true;
+      },
+    );
+    final first = voice.speak(letter: 'ب', arabic: true);
+    await tester.pump();
+    expect(commands, ['setVoice']);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(recordings, ['ب']);
+    await first;
+
+    await voice.speak(letter: 'ت', arabic: true);
+    expect(recordings, ['ب', 'ت']);
+    expect(commands, ['setVoice']);
+
+    nativeVoice.complete(1);
+    await tester.pump();
+    await voice.speak(letter: 'ث', arabic: true);
+    expect(commands, ['setVoice', 'setVoice', 'ثَاء']);
+    expect(recordings, ['ب', 'ت']);
+    voice.dispose();
+  });
+
+  testWidgets('Arabic cards say the full name and replace transient cards',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final spoken = <String>[];
+    messenger.setMockMethodCallHandler(ttsChannel, (call) async {
+      if (call.method == 'getVoices') {
+        return [
+          {
+            'name': 'mock-ar-local',
+            'locale': 'ar-SA',
+            'quality': 'high',
+            'network_required': '0',
+          },
+        ];
+      }
+      if (call.method == 'speak') spoken.add(call.arguments as String);
+      return 1;
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: ArabicLetterCardsPage(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(spoken, ['أَلِف']);
+    await tester.ensureVisible(find.text('التالي'));
+    await tester.tap(find.text('التالي'));
+    await tester.pump();
+    await tester.tap(find.text('التالي'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(spoken, ['أَلِف', 'تَاء']);
+    expect(find.text('3 من 28'), findsOneWidget);
+    await tester.ensureVisible(find.text('استمع إلى تَاء'));
+    await tester.tap(find.text('استمع إلى تَاء'));
+    await tester.pump();
+    expect(spoken, ['أَلِف', 'تَاء', 'تَاء']);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('English cards keep two stacked letters in LTR at small size',

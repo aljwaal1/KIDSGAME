@@ -24,12 +24,15 @@ class LetterPronunciation {
   static LetterPronunciation? _owner;
   static Future<void> _pendingStop = Future<void>.value();
   static Future<void> _nativeVoiceQueue = Future<void>.value();
+  static bool _configuringNativeVoice = false;
+  static const _nativeConfigLimit = Duration(milliseconds: 650);
   static const _arabicLocales = ['ar-SA', 'ar', 'ar-EG', 'ar-AE'];
   static const _englishLocales = ['en-US', 'en-GB', 'en'];
 
   FlutterTts? _tts;
   bool _disposed = false;
-  bool _hasIssuedAudio = false;
+  bool _hasIssuedRecording = false;
+  bool _hasIssuedTts = false;
   int _generation = 0;
 
   Future<void> speak({
@@ -53,14 +56,15 @@ class LetterPronunciation {
       if (!current()) return;
       if (delay > Duration.zero) await Future<void>.delayed(delay);
       if (!current()) return;
-      _hasIssuedAudio = true;
       final prompt =
           spoken ?? (arabic ? ArabicLetterCatalog.nameOf(letter) : letter);
       if (arabic &&
           !kIsWeb &&
           defaultTargetPlatform == TargetPlatform.android) {
         final tts = _tts ??= FlutterTts();
-        final voices = await _embeddedArabicVoices(tts);
+        final voices = _configuringNativeVoice
+            ? const <AndroidArabicVoice>[]
+            : await _embeddedArabicVoices(tts);
         if (!current()) return;
         final preferred = voices
             .where((v) => v.quality >= AndroidArabicVoice.preferredQuality);
@@ -93,6 +97,8 @@ class LetterPronunciation {
 
   Future<bool> _playRecording(
       String letter, bool arabic, bool Function() current) {
+    if (!current()) return Future<bool>.value(false);
+    _hasIssuedRecording = true;
     final fallback = recorded;
     if (fallback != null) return fallback(letter, arabic, current);
     return arabic
@@ -122,9 +128,10 @@ class LetterPronunciation {
     if (voices.isEmpty) return Future<bool>.value(false);
     return _queueSpeech(() async {
       for (final voice in voices) {
-        if (!current()) return false;
+        if (!current() || _configuringNativeVoice) return false;
         try {
-          final selected = await tts.setVoice(voice.platformVoice);
+          final selected =
+              await _configureNative(() => tts.setVoice(voice.platformVoice));
           if (!current()) return false;
           if (!_accepted(selected)) continue;
           // Android 1.0 maps to Flutter 0.5. Use a gentle 0.86× pace for children.
@@ -147,6 +154,19 @@ class LetterPronunciation {
     return issued;
   }
 
+  // A timed-out setter cannot safely be followed by another setter until it
+  // actually settles: the engine is shared and the old command may still apply.
+  // Recordings are independent and remain available while this lane is busy.
+  static Future<dynamic> _configureNative(Future<dynamic> Function() command) {
+    if (_configuringNativeVoice) {
+      return Future<dynamic>.error(StateError('Native voice setup is busy'));
+    }
+    _configuringNativeVoice = true;
+    return Future<dynamic>.sync(command)
+        .whenComplete(() => _configuringNativeVoice = false)
+        .timeout(_nativeConfigLimit);
+  }
+
   Future<bool> _speakConfigured(
     FlutterTts tts,
     String prompt,
@@ -155,13 +175,14 @@ class LetterPronunciation {
     bool focus = false,
   }) async {
     if (!current()) return false;
-    await tts.setSpeechRate(rate);
+    await _configureNative(() => tts.setSpeechRate(rate));
     if (!current()) return false;
-    await tts.setPitch(1.0);
+    await _configureNative(() => tts.setPitch(1.0));
     if (!current()) return false;
-    await tts.setVolume(_sound.levelFactor);
+    await _configureNative(() => tts.setVolume(_sound.levelFactor));
     if (!current()) return false;
-    return current() && _accepted(await tts.speak(prompt, focus: focus));
+    _hasIssuedTts = true;
+    return _accepted(await tts.speak(prompt, focus: focus));
   }
 
   static bool _accepted(Object? result) => result == true || '$result' == '1';
@@ -174,9 +195,11 @@ class LetterPronunciation {
     final locales = arabic ? _arabicLocales : _englishLocales;
     final unknown = <String>[];
     for (final locale in locales) {
-      if (!current()) return false;
+      if (!current() || _configuringNativeVoice) return false;
       try {
-        final available = await tts.isLanguageAvailable(locale);
+        final available = await _configureNative(
+          () => tts.isLanguageAvailable(locale),
+        );
         if (!current()) return false;
         if (available == true || '$available' == '1') {
           if (await _tryLocale(tts, locale, current)) return true;
@@ -189,7 +212,7 @@ class LetterPronunciation {
     }
     // Some legacy engines support setting a language but not querying it.
     for (final locale in unknown) {
-      if (!current()) return false;
+      if (!current() || _configuringNativeVoice) return false;
       if (await _tryLocale(tts, locale, current)) return true;
     }
     return false;
@@ -201,7 +224,7 @@ class LetterPronunciation {
     bool Function() current,
   ) async {
     try {
-      final result = await tts.setLanguage(locale);
+      final result = await _configureNative(() => tts.setLanguage(locale));
       return current() && result != false && '$result' != '0';
     } catch (_) {
       return false;
@@ -216,13 +239,15 @@ class LetterPronunciation {
     _generation++;
     if (!identical(_owner, this)) return;
     _owner = null;
-    if (!_hasIssuedAudio) return;
-    _hasIssuedAudio = false;
-    final tts = _tts;
+    final stopRecording = _hasIssuedRecording;
+    final tts = _hasIssuedTts ? _tts : null;
+    _hasIssuedRecording = false;
+    _hasIssuedTts = false;
+    if (!stopRecording && tts == null) return;
     _pendingStop = _pendingStop.then((_) async {
       try {
         await Future.wait([
-          _sound.stopLetterAudio(),
+          if (stopRecording) _sound.stopLetterAudio(),
           if (tts != null) tts.stop(),
         ]);
       } catch (error) {

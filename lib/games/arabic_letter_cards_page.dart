@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../services/game_audio_event.dart';
 import '../services/arabic_letter_catalog.dart';
 import '../services/letter_pronunciation.dart';
-import '../services/sound_service.dart';
 
 class ArabicLetterCardsPage extends StatefulWidget {
   const ArabicLetterCardsPage({super.key});
@@ -44,7 +42,6 @@ class _ArabicLetterCardsPageState extends State<ArabicLetterCardsPage> {
   void _go(int delta) {
     setState(
         () => _index = (_index + delta + _letters.length) % _letters.length);
-    SoundService.instance.playEvent(GameSoundEvent.uiSelect);
     unawaited(_speak(delay: const Duration(milliseconds: 100)));
   }
 
