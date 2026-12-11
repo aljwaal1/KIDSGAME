@@ -3,6 +3,8 @@ name: KIDSGAME Engineering Review APK
 on:
   push:
     branches: [review/kidsgame-final-dec11]
+  pull_request:
+    branches: [review/arabic-voice-recovery-dec10]
   workflow_dispatch:
 
 permissions:
@@ -10,12 +12,15 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.ref == 'review/kidsgame-final-dec11' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
       DART_SUPPRESS_ANALYTICS: 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
