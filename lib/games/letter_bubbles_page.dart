@@ -15,14 +15,16 @@ import '../widgets/game_header.dart';
 final _arabicLetters = ArabicLetterCatalog.glyphs;
 
 class BubbleLettersPage extends StatefulWidget {
-  const BubbleLettersPage({super.key});
+  const BubbleLettersPage({super.key, this.random});
+
+  final Random? random;
   @override
   State<BubbleLettersPage> createState() => _BubbleLettersPageState();
 }
 
 class _BubbleLettersPageState extends State<BubbleLettersPage>
     with SingleTickerProviderStateMixin {
-  final Random random = Random();
+  late final Random random = widget.random ?? Random();
   late String target;
   late List<String> bubbles;
   late AnimationController driftController;
@@ -68,68 +70,82 @@ class _BubbleLettersPageState extends State<BubbleLettersPage>
       _speakLetter(target, delay: delay);
 
   int _round = 0;
+  bool _resolved = false;
 
   void createRound({bool resetScore = false}) {
     _round++;
-    target = _arabicLetters[random.nextInt(_arabicLetters.length)];
-    final count = (3 + (score ~/ 5)).clamp(3, 6).toInt();
-    bubbles = List<String>.generate(
-        count, (_) => _arabicLetters[random.nextInt(_arabicLetters.length)]);
-    bubbles[random.nextInt(count)] = target;
+    _resolved = false;
     if (resetScore) {
       score = 0;
       mistakes = 0;
       streak = 0;
     }
+
+    target = _arabicLetters[random.nextInt(_arabicLetters.length)];
+    final count = (3 + (score ~/ 5)).clamp(3, 6).toInt();
+    final distractors = _arabicLetters
+        .where((letter) => letter != target)
+        .toList()
+      ..shuffle(random);
+    bubbles = <String>[target, ...distractors.take(count - 1)]..shuffle(random);
   }
 
   void newRound({bool resetScore = false}) {
-    createRound(resetScore: resetScore);
-    setState(() {});
+    setState(() => createRound(resetScore: resetScore));
     unawaited(_speakTarget(delay: const Duration(milliseconds: 180)));
   }
 
-  void pop(int index) {
-    if (index < 0 || index >= bubbles.length || bubbles[index].isEmpty) return;
+  void pop(int index, int expectedRound) {
+    if (_round != expectedRound ||
+        _resolved ||
+        index < 0 ||
+        index >= bubbles.length) {
+      return;
+    }
     final selectedLetter = bubbles[index];
-    var next = false;
-    setState(() {
-      if (selectedLetter == target) {
-        SoundService.instance.playEvent(GameSoundEvent.bubblePop);
-        HapticFeedback.lightImpact();
-        score++;
-        streak++;
-        bubbles[index] = '';
-        if (!bubbles.contains(target)) next = true;
-      } else {
-        SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
-        HapticFeedback.lightImpact();
+    HapticFeedback.lightImpact();
+    if (selectedLetter != target) {
+      setState(() {
         mistakes++;
         streak = 0;
+      });
+      SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+      unawaited(_speakLetter(selectedLetter,
+          delay: const Duration(milliseconds: 260)));
+      return;
+    }
+
+    // Commit the round before feedback and storage so rapid taps cannot
+    // change the score, break the streak or replace the answer pronunciation.
+    setState(() {
+      _resolved = true;
+      score++;
+      streak++;
+      bubbles[index] = '';
+    });
+    SoundService.instance.playEvent(GameSoundEvent.bubblePop);
+    SoundService.instance.playEvent(GameSoundEvent.roundComplete);
+    confettiKey.currentState?.burst(count: 16);
+    ScoreService.instance.addStars(1);
+    final earnedStreak = streak;
+    ScoreService.instance.reportStreak('bubbles', earnedStreak).then((ok) {
+      if (ok && mounted && earnedStreak > (bestStreak ?? 0)) {
+        setState(() => bestStreak = earnedStreak);
       }
     });
-
-    if (next) {
-      SoundService.instance.playEvent(GameSoundEvent.roundComplete);
-      confettiKey.currentState?.burst(count: 16);
-      ScoreService.instance.addStars(1);
-      ScoreService.instance.reportStreak('bubbles', streak).then((ok) {
-        if (ok && mounted) setState(() => bestStreak = streak);
-      });
-      final expectedRound = _round;
-      Future<void>.delayed(const Duration(milliseconds: 1350), () {
-        if (mounted && expectedRound == _round) newRound();
-      });
-    }
-    // Success cues have a longer tail than taps/errors.
-    unawaited(_speakLetter(selectedLetter,
-        delay: Duration(milliseconds: next ? 480 : 260)));
+    unawaited(
+        _speakLetter(selectedLetter, delay: const Duration(milliseconds: 480)));
+    Future<void>.delayed(const Duration(milliseconds: 1350), () {
+      if (mounted && expectedRound == _round) newRound();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final bestText =
         bestStreak != null && bestStreak! > 0 ? '  •  أفضل: $bestStreak' : '';
+    final displayedRound = _round;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return ConfettiOverlay(
       key: confettiKey,
       child: Padding(
@@ -208,17 +224,23 @@ class _BubbleLettersPageState extends State<BubbleLettersPage>
                   itemBuilder: (context, index) {
                     final letter = bubbles[index];
                     final hidden = letter.isEmpty;
-                    final offset = sin(driftController.value * pi * 2 + index) *
-                        10 *
-                        (index.isEven ? 1 : -1);
+                    final offset = reduceMotion
+                        ? 0.0
+                        : sin(driftController.value * pi * 2 + index) *
+                            10 *
+                            (index.isEven ? 1 : -1);
                     return Transform.translate(
                       offset: Offset(offset, 0),
                       child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 180),
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
                         opacity: hidden ? 0.12 : 1,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(999),
-                          onTap: hidden ? null : () => pop(index),
+                          onTap: hidden || _resolved
+                              ? null
+                              : () => pop(index, displayedRound),
                           child: Container(
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,

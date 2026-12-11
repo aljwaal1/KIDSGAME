@@ -6,6 +6,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('math expression keeps left-to-right reading in the Arabic UI',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: QuickMathPage(),
+      ),
+    ));
+    final question = tester.widget<Text>(find.textContaining('= ؟'));
+    expect(question.textDirection, TextDirection.ltr);
+    expect(question.data, matches(RegExp(r'^\d+ [+-] \d+ = ؟$')));
+  });
+
   testWidgets('rapid repeats of a correct answer award exactly one star',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

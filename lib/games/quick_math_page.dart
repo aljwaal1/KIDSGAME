@@ -96,6 +96,7 @@ class _QuickMathPageState extends State<QuickMathPage> {
                 const SizedBox(height: 6),
                 Text(
                   '$a ${plus ? '+' : '-'} $b = ؟',
+                  textDirection: TextDirection.ltr,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 40,
