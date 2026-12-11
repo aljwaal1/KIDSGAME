@@ -1,0 +1,73 @@
+name: KIDSGAME Engineering Review APK
+
+on:
+  push:
+    branches: [review/kidsgame-final-dec11]
+  pull_request:
+    branches: [review/arabic-voice-recovery-dec10]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.ref == 'review/kidsgame-final-dec11' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      DART_SUPPRESS_ANALYTICS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+      - name: Generate the Flutter Android review shell
+        run: |
+          flutter create --platforms=android --org com.explapp --no-pub .
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          [gradle] = list(Path('android/app').glob('build.gradle*'))
+          text, count = re.subn(
+              r'(applicationId\s*(?:=\s*)?)[\'"][^\'"]+[\'"]',
+              r'\1"com.explapp.kidsgame.engineeringreview"',
+              gradle.read_text(),
+          )
+          assert count == 1, 'Expected exactly one Android application id'
+          gradle.write_text(text)
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          text = manifest.read_text()
+          text = re.sub(r'android:label="[^"]+"', 'android:label="ملعب الأطفال (تجريبي)"', text, count=1)
+          assert '</queries>' in text, 'Flutter template lost its package queries section'
+          text = text.replace('</queries>', """
+              <intent>
+                  <action android:name="android.intent.action.TTS_SERVICE" />
+              </intent>
+          </queries>""")
+          manifest.write_text(text)
+          PY
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+      - name: Build test APK
+        run: |
+          flutter build apk --release --no-tree-shake-icons
+          mkdir -p review-apk
+          cp build/app/outputs/flutter-apk/app-release.apk review-apk/KIDSGAME-Engineering-Review.apk
+          cd review-apk
+          sha256sum KIDSGAME-Engineering-Review.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kidsgame-engineering-review-apk
+          path: review-apk/
+          if-no-files-found: error
+          retention-days: 30
