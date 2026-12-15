@@ -20,8 +20,14 @@ void main() {
     final first = find.byKey(const ValueKey('memory-card-0'));
     expect(tester.getSize(first).shortestSide, greaterThanOrEqualTo(48));
     final last = find.byKey(const ValueKey('memory-card-47'));
-    await tester.scrollUntilVisible(last, 80);
-    await tester.tap(last);
+    // Lazy grids may build an off-screen card in their cache. Use real swipes
+    // and require a hit-testable center before tapping the last card.
+    for (var attempt = 0; attempt < 5 && last.hitTestable().evaluate().isEmpty; attempt++) {
+      await tester.drag(find.byType(GridView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
+    expect(last.hitTestable(), findsOneWidget);
+    await tester.tap(last.hitTestable());
     await tester.pumpAndSettle();
     expect(find.descendant(of: last, matching: find.byIcon(Icons.question_mark_rounded)),
         findsNothing);
