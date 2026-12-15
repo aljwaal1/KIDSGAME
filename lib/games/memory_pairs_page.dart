@@ -15,6 +15,7 @@ class MemoryPairsPage extends StatefulWidget {
 }
 
 class _MemoryPairsPageState extends State<MemoryPairsPage> {
+  static const double _minCardExtent = 48;
   final Random _random = Random();
   final List<IconData> icons = const <IconData>[
     Icons.star_rounded,
@@ -110,7 +111,13 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
         bestColumns = columns;
       }
     }
-    return bestColumns;
+    if (bestCardSide >= _minCardExtent) return bestColumns;
+    // On a short screen, use the available width and let the board scroll
+    // rather than shrinking the cards into unreliable touch targets.
+    return ((available.width + spacing) / (_minCardExtent + spacing))
+        .floor()
+        .clamp(1, 12)
+        .toInt();
   }
 
   void _setLevel(_MemoryLevel value) {
@@ -262,13 +269,17 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
                   final available =
                       Size(constraints.maxWidth, constraints.maxHeight);
                   final columns = _bestColumnCount(available, spacing);
-                  final rows = cards.length ~/ columns;
-                  final cardHeight =
+                  final rows = (cards.length / columns).ceil();
+                  final fittedHeight =
                       (available.height - spacing * (rows - 1)) / rows;
+                  final cardHeight = max(_minCardExtent, fittedHeight);
+                  final needsScroll = fittedHeight < _minCardExtent;
                   return GridView.builder(
                     padding: EdgeInsets.zero,
                     primary: false,
-                    physics: const NeverScrollableScrollPhysics(),
+                    physics: needsScroll
+                        ? const ClampingScrollPhysics()
+                        : const NeverScrollableScrollPhysics(),
                     itemCount: cards.length,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: columns,

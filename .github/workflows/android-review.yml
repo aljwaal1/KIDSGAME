@@ -1,0 +1,52 @@
+name: KIDSGAME isolated Android review
+
+on:
+  push:
+    branches: [review/arabic-voice-recovery-dec10]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-review:
+    if: github.ref == 'refs/heads/review/arabic-voice-recovery-dec10'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test
+      - name: Build isolated debug APK
+        run: |
+          flutter create --platforms=android --org com.explapp --no-pub .
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          path = next(p for p in [Path('android/app/build.gradle.kts'), Path('android/app/build.gradle')] if p.is_file())
+          text, count = re.subn(r'(?m)^(\s*applicationId\s*(?:=\s*)?)["\'][^"\']+["\']', r'\1"com.explapp.kidsgame.engineeringreview"', path.read_text())
+          if count != 1:
+              raise SystemExit('Could not isolate applicationId')
+          path.write_text(text)
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          text, count = re.subn(r'android:label="[^"]+"', 'android:label="ملعب الأطفال (اختباري)"', manifest.read_text(), count=1)
+          if count != 1:
+              raise SystemExit('Could not label review build')
+          manifest.write_text(text)
+          PY
+          flutter build apk --debug
+          tool="$(find "${ANDROID_HOME}/build-tools" -name aapt | sort -V | tail -n 1)"
+          "${tool}" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -F "package: name='com.explapp.kidsgame.engineeringreview'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KIDSGAME-engineering-review-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
