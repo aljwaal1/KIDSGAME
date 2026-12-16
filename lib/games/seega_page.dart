@@ -233,7 +233,7 @@ class _SeegaPageState extends State<SeegaPage> {
             onPressed: _showInstructions,
             icon: const Icon(Icons.help_outline_rounded),
           ),
-          IconButton(onPressed: reset, icon: const Icon(Icons.refresh_rounded)),
+          IconButton(tooltip: 'إعادة اللعبة', onPressed: reset, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
       body: Padding(

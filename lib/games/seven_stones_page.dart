@@ -199,6 +199,7 @@ class _SevenStonesPageState extends State<SevenStonesPage>
         title: const Text('سبع حجارة'),
         actions: <Widget>[
           IconButton(
+            tooltip: 'إعادة اللعبة',
             onPressed: _reset,
             icon: const Icon(Icons.refresh_rounded),
           ),

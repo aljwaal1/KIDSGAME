@@ -201,7 +201,7 @@ class _DahdelPageState extends State<DahdelPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('الدحدل'),
-        actions: <Widget>[IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded))],
+        actions: <Widget>[IconButton(tooltip: 'إعادة اللعبة', onPressed: _reset, icon: const Icon(Icons.refresh_rounded))],
       ),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(12, 7, 12, 12),

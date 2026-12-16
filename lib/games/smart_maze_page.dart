@@ -61,7 +61,7 @@ class _SmartMazePageState extends State<SmartMazePage> {
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: AppBar(title: const Text('المتاهة الذكية'), actions: <Widget>[
-          IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded))
+          IconButton(tooltip: 'إعادة اللعبة', onPressed: _reset, icon: const Icon(Icons.refresh_rounded))
         ]),
         body: ListView(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),

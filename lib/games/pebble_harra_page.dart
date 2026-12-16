@@ -170,7 +170,7 @@ class _PebbleHarraPageState extends State<PebbleHarraPage> {
         title: const Text('الحُرّة: الجور والجلول'),
         actions: <Widget>[
           IconButton(tooltip: 'طريقة اللعب', onPressed: _showInstructions, icon: const Icon(Icons.help_outline_rounded)),
-          IconButton(onPressed: _reset, icon: const Icon(Icons.refresh_rounded)),
+          IconButton(tooltip: 'إعادة اللعبة', onPressed: _reset, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
       body: Padding(

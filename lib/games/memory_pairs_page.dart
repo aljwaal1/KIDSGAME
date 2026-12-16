@@ -198,7 +198,7 @@ class _MemoryPairsPageState extends State<MemoryPairsPage> {
         title: const Text('ذاكرة الصور'),
         actions: <Widget>[
           IconButton(
-              onPressed: _newGame, icon: const Icon(Icons.refresh_rounded))
+              tooltip: 'جولة جديدة', onPressed: _newGame, icon: const Icon(Icons.refresh_rounded))
         ],
       ),
       body: Padding(
