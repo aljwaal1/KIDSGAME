@@ -213,7 +213,7 @@ class _AnimalPicturePuzzlePageState extends State<AnimalPicturePuzzlePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Text('الصورة الأصلية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, fontFamily: 'Changa')),
+                Text('الصورة الأصلية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
                 SizedBox(height: 2),
                 Text('استعن بها أثناء ترتيب القطع', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
               ],

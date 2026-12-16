@@ -245,6 +245,7 @@ class _TicTacToePageState extends State<TicTacToePage> with SingleTickerProvider
                         itemBuilder: (context, index) {
                           final value = board[index];
                           return InkWell(
+                            key: ValueKey('tic-tac-cell-$index'),
                             borderRadius: BorderRadius.circular(24),
                             onTap: () => play(index),
                             child: AnimatedContainer(

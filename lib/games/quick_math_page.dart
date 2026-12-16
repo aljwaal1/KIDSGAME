@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
@@ -44,17 +45,26 @@ class _QuickMathPageState extends State<QuickMathPage> {
     setState(() {});
   }
 
+  bool _answerPending = false;
+
   Future<void> _pick(int value) async {
-    if (value == answer) {
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
-      await ScoreService.instance.addStars(1);
-      if (!mounted) return;
-      setState(() => score++);
-      _round();
-    } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حاول مرة أخرى')));
+    if (_answerPending) return;
+    _answerPending = true;
+    try {
+      if (value == answer) {
+        await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
+        await ScoreService.instance.addStars(1);
+        if (!mounted) return;
+        setState(() => score++);
+        _round();
+      } else {
+        await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('حاول مرة أخرى')));
+      }
+    } finally {
+      _answerPending = false;
     }
   }
 
@@ -62,34 +72,68 @@ class _QuickMathPageState extends State<QuickMathPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('الحساب السريع')),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-        child: Column(
-          children: <Widget>[
-            Container(
-              height: 150,
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(28), gradient: const LinearGradient(colors: <Color>[Color(0xFF7C3AED), Color(0xFF0EA5E9)])),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-                const Icon(Icons.calculate_rounded, color: Colors.white, size: 38),
-                const SizedBox(height: 6),
-                Text('$a ${plus ? '+' : '-'} $b = ؟', style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 4),
-                Text('النقاط: $score', style: const TextStyle(color: Color(0xFFFFF7D6))),
-              ]),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: GridView.builder(
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: options.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.35),
-                itemBuilder: (BuildContext context, int index) => FilledButton.tonal(onPressed: () => _pick(options[index]), child: Text('${options[index]}', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900))),
+        children: <Widget>[
+          Container(
+            constraints: const BoxConstraints(minHeight: 150),
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              gradient: const LinearGradient(
+                colors: <Color>[Color(0xFF7C3AED), Color(0xFF0EA5E9)],
               ),
             ),
-          ],
-        ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                const Icon(
+                  Icons.calculate_rounded,
+                  color: Colors.white,
+                  size: 38,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$a ${plus ? '+' : '-'} $b = ؟',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 40,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'النقاط: $score',
+                  style: const TextStyle(color: Color(0xFFFFF7D6)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: options.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.35,
+            ),
+            itemBuilder: (BuildContext context, int index) =>
+                FilledButton.tonal(
+              onPressed: () => _pick(options[index]),
+              child: Text(
+                '${options[index]}',
+                style: const TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

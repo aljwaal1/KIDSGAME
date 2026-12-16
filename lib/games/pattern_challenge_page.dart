@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
@@ -33,24 +34,35 @@ class _PatternChallengePageState extends State<PatternChallengePage> {
 
   void _round() {
     final a = shapes[_random.nextInt(shapes.length)];
-    final _PatternShape b = shapes.where((_PatternShape s) => s.name != a.name).toList()[_random.nextInt(shapes.length - 1)];
+    final _PatternShape b = shapes
+        .where((_PatternShape s) => s.name != a.name)
+        .toList()[_random.nextInt(shapes.length - 1)];
     pattern = <_PatternShape>[a, b, a, b, a];
     answer = b;
     choices = List<_PatternShape>.from(shapes)..shuffle(_random);
     setState(() {});
   }
 
+  bool _answerPending = false;
+
   Future<void> _pick(_PatternShape item) async {
-    if (item.name == answer.name) {
-      await ScoreService.instance.addStars(2);
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
-      if (!mounted) return;
-      setState(() => score++);
-      _round();
-    } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('انظر للنمط مرة أخرى')));
+    if (_answerPending) return;
+    _answerPending = true;
+    try {
+      if (item.name == answer.name) {
+        await ScoreService.instance.addStars(2);
+        await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
+        if (!mounted) return;
+        setState(() => score++);
+        _round();
+      } else {
+        await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('انظر للنمط مرة أخرى')));
+      }
+    } finally {
+      _answerPending = false;
     }
   }
 
@@ -69,22 +81,52 @@ class _PatternChallengePageState extends State<PatternChallengePage> {
                 height: 82,
                 child: Padding(
                   padding: const EdgeInsets.all(10),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: <Widget>[
-                    for (final item in pattern) _ShapeBubble(shape: item, size: 42),
-                    Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.question_mark_rounded, size: 28)),
-                  ]),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: <Widget>[
+                      for (final item in pattern)
+                        _ShapeBubble(shape: item, size: 42),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE2E8F0),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Icon(
+                          Icons.question_mark_rounded,
+                          size: 28,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 8),
-            const Text('اختر الشكل الذي يكمل السلسلة', style: TextStyle(color: Color(0xFF64748B))),
+            const Text(
+              'اختر الشكل الذي يكمل السلسلة',
+              style: TextStyle(color: Color(0xFF64748B)),
+            ),
             const SizedBox(height: 8),
             Expanded(
               child: GridView.builder(
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: choices.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10),
-                itemBuilder: (BuildContext context, int index) => Card(child: InkWell(borderRadius: BorderRadius.circular(24), onTap: () => _pick(choices[index]), child: Center(child: _ShapeBubble(shape: choices[index], size: 66)))),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                ),
+                itemBuilder: (BuildContext context, int index) => Card(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () => _pick(choices[index]),
+                    child: Center(
+                      child: _ShapeBubble(shape: choices[index], size: 66),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -107,7 +149,16 @@ class _ShapeBubble extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) {
-    return Container(width: size, height: size, decoration: BoxDecoration(shape: BoxShape.circle, color: shape.color.withAlpha(35), border: Border.all(color: shape.color.withAlpha(100), width: 2)), child: Icon(shape.icon, color: shape.color, size: size * 0.58));
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: shape.color.withAlpha(35),
+        border: Border.all(color: shape.color.withAlpha(100), width: 2),
+      ),
+      child: Icon(shape.icon, color: shape.color, size: size * 0.58),
+    );
   }
 }
 
@@ -116,6 +167,31 @@ class _Banner extends StatelessWidget {
   final int score;
   @override
   Widget build(BuildContext context) {
-    return Container(height: 88, padding: const EdgeInsets.all(16), decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(colors: <Color>[Color(0xFF0EA5E9), Color(0xFF7C3AED)])), child: Row(children: <Widget>[const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 38), const SizedBox(width: 12), Expanded(child: Text('أكمل النمط\nالنقاط: $score', style: const TextStyle(color: Colors.white, fontFamily: 'Changa', fontSize: 20, fontWeight: FontWeight.w900)))]));
+    return Container(
+      height: 88,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFF0EA5E9), Color(0xFF7C3AED)],
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'أكمل النمط\nالنقاط: $score',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -54,7 +54,7 @@ class DeveloperPage extends StatelessWidget {
           child: const Row(children: <Widget>[
             Icon(Icons.health_and_safety_rounded, color: Colors.white, size: 44),
             SizedBox(width: 12),
-            Expanded(child: Text('فحص التطبيق\nاختبر الصوت وإدارة التقدم', style: TextStyle(color: Colors.white, fontFamily: 'Changa', fontSize: 20, fontWeight: FontWeight.w900))),
+            Expanded(child: Text('فحص التطبيق\nاختبر الصوت وإدارة التقدم', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900))),
           ]),
         ),
         const SizedBox(height: 14),
@@ -62,7 +62,7 @@ class DeveloperPage extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-              const Text('اختبار الأصوات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, fontFamily: 'Changa')),
+              const Text('اختبار الأصوات', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
               const Text('ارفع صوت الوسائط في الهاتف، ثم اضغط كل زر.', style: TextStyle(color: Color(0xFF64748B))),
               const SizedBox(height: 12),
@@ -100,7 +100,7 @@ class DeveloperPage extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-              const Text('التقدم المحفوظ', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, fontFamily: 'Changa')),
+              const Text('التقدم المحفوظ', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
               ValueListenableBuilder<int>(
                 valueListenable: ScoreService.instance.starsNotifier,

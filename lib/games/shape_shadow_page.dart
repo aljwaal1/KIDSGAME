@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../services/score_service.dart';
@@ -39,18 +40,30 @@ class _ShapeShadowPageState extends State<ShapeShadowPage> {
     setState(() {});
   }
 
+  bool _answerPending = false;
+
   Future<void> _pick(_ShapeItem item) async {
-    if (item.name == target.name) {
-      await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
-      await ScoreService.instance.addStars(2);
-      if (!mounted) return;
-      setState(() => score++);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أحسنت! هذا هو الظل الصحيح')));
-      Future<void>.delayed(const Duration(milliseconds: 450), _round);
-    } else {
-      await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ليس هذا، جرّب ظلًا آخر')));
+    if (_answerPending) return;
+    _answerPending = true;
+    try {
+      if (item.name == target.name) {
+        await SoundService.instance.playEvent(GameSoundEvent.correctAnswer);
+        await ScoreService.instance.addStars(2);
+        if (!mounted) return;
+        setState(() => score++);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('أحسنت! هذا هو الظل الصحيح')),
+        );
+        Future<void>.delayed(const Duration(milliseconds: 450), _round);
+      } else {
+        await SoundService.instance.playEvent(GameSoundEvent.wrongAnswer);
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('ليس هذا، جرّب ظلًا آخر')));
+      }
+    } finally {
+      _answerPending = false;
     }
   }
 
@@ -67,15 +80,34 @@ class _ShapeShadowPageState extends State<ShapeShadowPage> {
             Card(
               child: SizedBox(
                 height: 108,
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-                  Icon(target.icon, color: target.color, size: 70),
-                  const SizedBox(width: 18),
-                  Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                    const Text('ابحث عن ظل الشكل', style: TextStyle(fontFamily: 'Changa', fontSize: 18, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text(target.name, style: const TextStyle(fontSize: 17, color: Color(0xFF64748B))),
-                  ]),
-                ]),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Icon(target.icon, color: target.color, size: 70),
+                    const SizedBox(width: 18),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Text(
+                          'ابحث عن ظل الشكل',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          target.name,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -83,7 +115,11 @@ class _ShapeShadowPageState extends State<ShapeShadowPage> {
               child: GridView.builder(
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: choices.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                ),
                 itemBuilder: (BuildContext context, int index) {
                   final item = choices[index];
                   return Card(
@@ -91,8 +127,15 @@ class _ShapeShadowPageState extends State<ShapeShadowPage> {
                       borderRadius: BorderRadius.circular(24),
                       onTap: () => _pick(item),
                       child: Container(
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), color: const Color(0xFFF1F5F9)),
-                        child: Icon(item.icon, color: const Color(0xFF475569), size: 70),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          color: const Color(0xFFF1F5F9),
+                        ),
+                        child: Icon(
+                          item.icon,
+                          color: const Color(0xFF475569),
+                          size: 70,
+                        ),
                       ),
                     ),
                   );
@@ -121,12 +164,32 @@ class _ShadowHeader extends StatelessWidget {
     return Container(
       height: 88,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(colors: <Color>[Color(0xFF8B5CF6), Color(0xFFEC4899)])),
-      child: Row(children: <Widget>[
-        const Icon(Icons.filter_vintage_rounded, color: Colors.white, size: 38),
-        const SizedBox(width: 12),
-        Expanded(child: Text('طابق الشكل مع ظله\nالنقاط: $score', style: const TextStyle(color: Colors.white, fontFamily: 'Changa', fontSize: 19, fontWeight: FontWeight.w900))),
-      ]),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFF8B5CF6), Color(0xFFEC4899)],
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(
+            Icons.filter_vintage_rounded,
+            color: Colors.white,
+            size: 38,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'طابق الشكل مع ظله\nالنقاط: $score',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
